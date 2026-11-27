@@ -1,65 +1,76 @@
+// Barra superior igual a la de los paneles de Asset y Atenea: logo, pestañas subrayadas, buscador Ctrl K y sesión.
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { CalendarDays, FlaskConical, LogOut, MessagesSquare, Users } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { CalendarDays, FlaskConical, LogOut, MessagesSquare, Search, Users } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { Button } from "@/components/ui/button";
+import { CommandPalette } from "@/components/CommandPalette";
 
-const NAV = [
+export const NAVIGATION = [
   { to: "/conversaciones", label: "Conversaciones", icon: MessagesSquare },
   { to: "/calendario", label: "Calendario", icon: CalendarDays },
   { to: "/pacientes", label: "Pacientes", icon: Users },
   { to: "/servicios", label: "Servicios", icon: FlaskConical },
 ] as const;
 
-export function AppLayout({ children }: { children: ReactNode }) {
-  const { usuario, salir } = useAuth();
+const claseTab =
+  "flex items-center gap-2 border-b-2 border-transparent px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground";
+const claseTabActiva = "border-brand-accent text-foreground";
+
+function Tabs() {
   return (
-    <div className="flex h-screen flex-col bg-background">
-      <header className="flex h-14 shrink-0 items-center gap-6 bg-sidebar px-4 text-sidebar-foreground">
-        <div className="flex items-center gap-2">
-          <img src="/logo.png" alt="" className="h-8 w-8 rounded bg-white object-contain p-0.5" />
-          <div className="hidden leading-tight md:block">
-            <p className="text-sm font-semibold text-white">Lab. Blancarte</p>
-            <p className="text-xs">Administración</p>
-          </div>
-        </div>
-        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-          {NAV.map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors hover:bg-white/5 hover:text-white"
-              activeProps={{ className: "bg-sidebar-active text-sidebar-active-foreground hover:bg-sidebar-active" }}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <div className="flex shrink-0 items-center gap-3">
-          <div className="hidden text-right leading-tight sm:block">
-            <p className="text-sm text-white">{usuario?.nombre}</p>
-            <p className="text-xs capitalize">{usuario?.rol}</p>
-          </div>
-          <button onClick={salir} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs hover:bg-white/5 hover:text-white" title="Cerrar sesión">
-            <LogOut className="h-4 w-4" />
-            <span className="hidden lg:inline">Salir</span>
-          </button>
-        </div>
-      </header>
-      <main className="min-h-0 flex-1 overflow-auto">{children}</main>
-    </div>
+    <>
+      {NAVIGATION.map(({ to, label, icon: Icon }) => (
+        <Link key={to} to={to} className={claseTab} activeProps={{ className: claseTabActiva }}>
+          <Icon className="h-4 w-4" />
+          {label}
+        </Link>
+      ))}
+    </>
   );
 }
 
-/** Encabezado de cada página. */
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+export function AppLayout({ children }: { children: ReactNode }) {
+  const { usuario, salir } = useAuth();
+  const [paleta, setPaleta] = useState(false);
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 border-b bg-card px-6 py-4">
-      <div>
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
-      </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+    <div className="flex h-dvh flex-col bg-background">
+      <header className="flex-none border-b border-border bg-card">
+        <div className="flex h-16 items-center gap-6 px-4 sm:px-6">
+          <Link to="/conversaciones" className="flex flex-none items-center gap-2.5" aria-label="Panel Blancarte · Inicio">
+            <img src="/logo.png" alt="Laboratorio Blancarte" className="h-9 w-auto" />
+            <span className="hidden border-l border-border pl-2.5 text-lg font-bold uppercase leading-none tracking-wide text-brand-ink xl:inline">Panel</span>
+          </Link>
+          <nav className="hidden h-full lg:flex">
+            <Tabs />
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPaleta(true)}
+              className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <Search className="h-4 w-4" />
+              <span className="hidden sm:inline">Buscar o ir a…</span>
+              <kbd className="hidden rounded border border-border px-1.5 font-mono text-[10px] sm:inline">Ctrl K</kbd>
+            </button>
+            <span className="hidden max-w-[180px] truncate text-sm text-muted-foreground lg:inline" title={usuario?.rol}>
+              {usuario?.nombre}
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => void salir()} aria-label="Cerrar sesión" title="Cerrar sesión">
+              <LogOut className="h-5 w-5" />
+            </Button>
+          </div>
+        </div>
+        {/* Móvil: la navegación pasa a su propia fila con scroll */}
+        <nav className="flex h-10 overflow-x-auto border-t border-border px-1 lg:hidden">
+          <Tabs />
+        </nav>
+      </header>
+      <main className="min-h-0 flex-1 overflow-auto">
+        <div className="mx-auto flex min-h-full w-full max-w-[1400px] flex-col px-4 py-6 sm:px-6">{children}</div>
+      </main>
+      <CommandPalette open={paleta} onOpenChange={setPaleta} />
     </div>
   );
 }

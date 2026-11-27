@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { ESTADOS_CITA, citasApi, money, sucursalesApi, type Cita, type EstadoCita } from "@/lib/blancarte";
 import { errorDe } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/utils";
-import { PageHeader } from "@/components/AppLayout";
+import { PageHeader } from "@/components/ui-kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -85,8 +85,9 @@ function Calendario() {
   const cita = citas.find((c) => c.folio === abierta) ?? null;
 
   return (
-    <div className="flex h-full flex-col">
+    <>
       <PageHeader
+        eyebrow="Agenda"
         title="Calendario"
         description="Citas agendadas desde el sitio y el chat. Arrastra una cita para reagendarla."
         actions={
@@ -111,7 +112,7 @@ function Calendario() {
           </>
         }
       />
-      <div className="flex flex-wrap gap-3 px-6 pt-3 text-xs">
+      <div className="mb-3 flex flex-wrap gap-4 text-sm text-muted-foreground">
         {Object.entries(ESTADOS_CITA).map(([k, v]) => (
           <span key={k} className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: v.color }} />
@@ -119,8 +120,8 @@ function Calendario() {
           </span>
         ))}
       </div>
-      <div className="min-h-0 flex-1 p-6 pt-3">
-        <div className="h-full rounded-xl border bg-card p-3">
+      <div className="h-[calc(100dvh-18rem)] min-h-[34rem] lg:h-[calc(100dvh-15.5rem)]">
+        <div className="h-full rounded-xl border bg-card p-3 shadow-sm">
           <FullCalendar
             plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
             locale={esLocale}
@@ -150,7 +151,7 @@ function Calendario() {
       <Sheet open={!!cita} onOpenChange={(o) => !o && setAbierta(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-md">{cita && <DetalleCita cita={cita} />}</SheetContent>
       </Sheet>
-    </div>
+    </>
   );
 }
 

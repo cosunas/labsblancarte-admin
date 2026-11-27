@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Loader2, Send, UserRound } from "lucide-react";
+import { ArrowLeft, Bot, Loader2, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { conversacionesApi, type Control, type ConversacionDetalle, type Mensaje } from "@/lib/blancarte";
@@ -10,12 +10,12 @@ import { cn, formatDateTime, formatRelative, formatTime } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
+import { BorrarConConfirmacion, Pill } from "@/components/ui-kit";
 
 const MAX = 2000;
 
 /** Hilo de una conversación con control del bot y caja para responder como asesor. */
-export function Hilo({ id }: { id: string }) {
+export function Hilo({ id, onCerrar, onBorrar }: { id: string; onCerrar: () => void; onBorrar?: () => Promise<void> }) {
   const qc = useQueryClient();
   const clave = ["conversacion", id];
   const actualizar = (fn: (d: ConversacionDetalle) => ConversacionDetalle) =>
@@ -65,15 +65,16 @@ export function Hilo({ id }: { id: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-card px-5 py-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+        <div className="flex min-w-0 items-start gap-2">
+          <button onClick={onCerrar} className="mt-0.5 rounded-md p-1 text-muted-foreground hover:bg-muted md:hidden" aria-label="Volver a la lista">
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h2 className="truncate text-lg font-semibold">{titulo}</h2>
-            <Badge variant="outline" className="capitalize">{c.canal}</Badge>
-            <span className={cn("flex items-center gap-1 text-xs", enVivo ? "text-success" : "text-muted-foreground")}>
-              <span className={cn("h-2 w-2 rounded-full", enVivo ? "bg-success" : "bg-muted-foreground")} />
-              {enVivo ? "En vivo" : "Reconectando…"}
-            </span>
+            <h2 className="truncate text-xl font-bold text-brand-ink">{titulo}</h2>
+            <Pill>{c.canal === "whatsapp" ? "WhatsApp" : "Livechat"}</Pill>
+            <span className={cn("h-2 w-2 shrink-0 rounded-full", enVivo ? "bg-success" : "bg-muted-foreground")} title={enVivo ? "En vivo" : "Reconectando…"} />
           </div>
           <p className="text-xs text-muted-foreground">
             {c.telefono ? `${c.telefono} · ` : ""}
@@ -88,11 +89,29 @@ export function Hilo({ id }: { id: string }) {
               </>
             )}
           </p>
+          </div>
         </div>
-        <Controles control={control} cargando={bot.isPending} onCambiar={(pausar) => bot.mutate(pausar)} />
+        <div className="flex items-center gap-2">
+          <Controles control={control} cargando={bot.isPending} onCambiar={(pausar) => bot.mutate(pausar)} />
+          {onBorrar && (
+            <BorrarConConfirmacion
+              etiqueta="Eliminar conversación"
+              titulo="¿Eliminar esta conversación?"
+              descripcion={
+                <>
+                  <p>
+                    Se borran la conversación de <b>{titulo}</b> y sus {mensajes.length} mensajes. No se puede deshacer.
+                  </p>
+                  <p>Las citas y cotizaciones que salieron de ella se conservan.</p>
+                </>
+              }
+              onConfirmar={onBorrar}
+            />
+          )}
+        </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-muted/40 px-5 py-4">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-background px-4 py-4">
         {mensajes.length === 0 && <p className="text-center text-sm text-muted-foreground">Sin mensajes.</p>}
         {mensajes.map((m) => (
           <Burbuja key={m.id} m={m} />
@@ -141,8 +160,8 @@ function Burbuja({ m }: { m: Mensaje }) {
         </p>
         <div
           className={cn(
-            "whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-left text-base shadow-sm",
-            m.de === "cliente" && "rounded-tl-sm bg-card",
+            "whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-left shadow-sm",
+            m.de === "cliente" && "rounded-tl-sm border bg-card",
             m.de === "bot" && "rounded-tr-sm bg-primary text-primary-foreground",
             m.de === "asesor" && "rounded-tr-sm bg-brand text-brand-foreground",
           )}
@@ -176,7 +195,7 @@ function Composer({ id, pausado, onEnviado }: { id: string; pausado: boolean; on
     }
   };
   return (
-    <div className="border-t bg-card px-5 py-3">
+    <div className="border-t px-4 py-3">
       <div className="flex items-end gap-2">
         <Textarea
           value={texto}

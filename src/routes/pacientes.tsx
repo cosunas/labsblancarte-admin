@@ -5,8 +5,9 @@ import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { ESTADOS_CITA, money, pacientesApi, type PacienteDetalle } from "@/lib/blancarte";
 import { errorDe } from "@/lib/api";
+import { useAuth } from "@/auth/AuthContext";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
-import { PageHeader } from "@/components/AppLayout";
+import { BorrarConConfirmacion, EmptyState, ErrorState, LoadingState, PageHeader, Panel, Section } from "@/components/ui-kit";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -21,85 +22,124 @@ export const Route = createFileRoute("/pacientes")({
   component: Pacientes,
 });
 
-function Pacientes() {
-  const { id } = Route.useSearch();
-  const navigate = useNavigate({ from: "/pacientes" });
-  const [q, setQ] = useState("");
-  const { data: pacientes = [], isLoading } = useQuery({ queryKey: ["pacientes", q.trim()], queryFn: () => pacientesApi.lista(q.trim() || undefined) });
-
+/** Texto de confirmación al borrar: qué más se va con el paciente. */
+function DescripcionBorrado({ nombre, citas, cotizaciones }: { nombre: string; citas: number; cotizaciones?: number }) {
+  const partes = [`${citas} cita${citas === 1 ? "" : "s"}`];
+  if (cotizaciones !== undefined) partes.push(`${cotizaciones} cotizaci${cotizaciones === 1 ? "ón" : "ones"}`);
   return (
-    <div>
-      <PageHeader
-        title="Pacientes"
-        description="Personas con al menos una cita agendada (desde el sitio, el chat o el panel)."
-        actions={
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, teléfono o correo" className="w-72 pl-8" />
-          </div>
-        }
-      />
-      <div className="p-6">
-        <div className="rounded-xl border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Paciente</TableHead>
-                <TableHead>Teléfono</TableHead>
-                <TableHead>Correo</TableHead>
-                <TableHead className="text-right">Citas</TableHead>
-                <TableHead>Última</TableHead>
-                <TableHead>Próxima</TableHead>
-                <TableHead>Registro</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading && (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-muted-foreground">Cargando…</TableCell>
-                </TableRow>
-              )}
-              {!isLoading && pacientes.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-muted-foreground">{q ? "Sin resultados." : "Aún no hay pacientes con cita."}</TableCell>
-                </TableRow>
-              )}
-              {pacientes.map((p) => (
-                <TableRow key={p.id} className="cursor-pointer" onClick={() => navigate({ search: { id: p.id } })}>
-                  <TableCell className="font-medium">
-                    {p.nombre}
-                    {p.empresa && <span className="block text-xs text-muted-foreground">{p.empresa}</span>}
-                  </TableCell>
-                  <TableCell>{p.telefono}</TableCell>
-                  <TableCell>{p.email || "—"}</TableCell>
-                  <TableCell className="text-right">{p.citas}</TableCell>
-                  <TableCell>{p.ultima_cita ? formatDate(p.ultima_cita) : "—"}</TableCell>
-                  <TableCell>{p.proxima_cita ? <span className="font-medium text-primary">{formatDate(p.proxima_cita)}</span> : "—"}</TableCell>
-                  <TableCell className="text-muted-foreground">{formatDate(p.created_at)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-      <Sheet open={!!id} onOpenChange={(o) => !o && navigate({ search: {} })}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">{id && <Detalle id={id} />}</SheetContent>
-      </Sheet>
-    </div>
+    <>
+      <p>
+        Se borran <b>{nombre}</b>, sus datos de contacto,{" "}
+        {cotizaciones === undefined ? `${citas === 1 ? "su cita" : `sus ${partes[0]}`} y sus cotizaciones` : partes.join(" y ")}. No se puede deshacer.
+      </p>
+      <p>Sus conversaciones del chat se conservan, como visitante.</p>
+    </>
   );
 }
 
-function Detalle({ id }: { id: number }) {
-  const { data } = useQuery({ queryKey: ["paciente", id], queryFn: () => pacientesApi.detalle(id) });
-  if (!data) return <p className="p-4 text-sm text-muted-foreground">Cargando…</p>;
-  return <DetalleCargado key={id} d={data} />;
+function Pacientes() {
+  const { id } = Route.useSearch();
+  const navigate = useNavigate({ from: "/pacientes" });
+  const qc = useQueryClient();
+  const { usuario } = useAuth();
+  const esAdmin = usuario?.rol === "admin";
+  const [q, setQ] = useState("");
+  const datos = useQuery({ queryKey: ["pacientes", q.trim()], queryFn: () => pacientesApi.lista(q.trim() || undefined), placeholderData: (prev) => prev });
+
+  const borrar = async (pid: number) => {
+    const r = await pacientesApi.borrar(pid);
+    toast.success(`Paciente eliminado${r.citas ? ` con ${r.citas} cita${r.citas === 1 ? "" : "s"}` : ""}`);
+    if (id === pid) navigate({ search: {} });
+    qc.invalidateQueries({ queryKey: ["pacientes"] });
+    qc.invalidateQueries({ queryKey: ["citas"] });
+    qc.invalidateQueries({ queryKey: ["conversaciones"] });
+  };
+
+  return (
+    <>
+      <PageHeader eyebrow="Agenda" title="Pacientes" description="Personas con al menos una cita agendada, desde el sitio, el chat o el panel." />
+
+      <div className="mb-4 max-w-md">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar nombre, teléfono o correo" className="pl-9" />
+        </div>
+      </div>
+
+      {datos.isLoading ? (
+        <LoadingState />
+      ) : datos.error ? (
+        <ErrorState error={datos.error} />
+      ) : !datos.data?.length ? (
+        <EmptyState>{q ? "Sin resultados." : "Aún no hay pacientes con cita."}</EmptyState>
+      ) : (
+        <>
+          <p className="mb-2 text-sm text-muted-foreground">{datos.data.length} pacientes</p>
+          <Panel>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Paciente</TableHead>
+                  <TableHead>Teléfono</TableHead>
+                  <TableHead className="hidden lg:table-cell">Correo</TableHead>
+                  <TableHead className="text-right">Citas</TableHead>
+                  <TableHead className="hidden md:table-cell">Última</TableHead>
+                  <TableHead>Próxima</TableHead>
+                  <TableHead className="hidden xl:table-cell">Registro</TableHead>
+                  {esAdmin && <TableHead className="w-10" />}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {datos.data.map((p) => (
+                  <TableRow key={p.id} className="cursor-pointer" onClick={() => navigate({ search: { id: p.id } })}>
+                    <TableCell>
+                      <span className="font-semibold text-brand-ink">{p.nombre}</span>
+                      {p.empresa && <span className="block text-xs text-muted-foreground">{p.empresa}</span>}
+                    </TableCell>
+                    <TableCell className="tabular">{p.telefono}</TableCell>
+                    <TableCell className="hidden lg:table-cell">{p.email || "—"}</TableCell>
+                    <TableCell className="tabular text-right">{p.citas}</TableCell>
+                    <TableCell className="hidden md:table-cell">{p.ultima_cita ? formatDate(p.ultima_cita) : "—"}</TableCell>
+                    <TableCell>{p.proxima_cita ? <span className="font-semibold text-primary">{formatDate(p.proxima_cita)}</span> : "—"}</TableCell>
+                    <TableCell className="hidden text-muted-foreground xl:table-cell">{formatDate(p.created_at)}</TableCell>
+                    {esAdmin && (
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <BorrarConConfirmacion
+                          etiqueta="Eliminar paciente"
+                          titulo="¿Eliminar este paciente?"
+                          descripcion={<DescripcionBorrado nombre={p.nombre} citas={p.citas} />}
+                          onConfirmar={() => borrar(p.id)}
+                        />
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Panel>
+        </>
+      )}
+
+      <Sheet open={!!id} onOpenChange={(o) => !o && navigate({ search: {} })}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">{id && <Detalle id={id} onBorrar={esAdmin ? () => borrar(id) : undefined} />}</SheetContent>
+      </Sheet>
+    </>
+  );
 }
 
-function DetalleCargado({ d }: { d: PacienteDetalle }) {
+function Detalle({ id, onBorrar }: { id: number; onBorrar?: () => Promise<void> }) {
+  const { data, error } = useQuery({ queryKey: ["paciente", id], queryFn: () => pacientesApi.detalle(id) });
+  if (error) return <div className="p-4"><ErrorState error={error} /></div>;
+  if (!data) return <p className="p-4 text-sm text-muted-foreground">Cargando…</p>;
+  return <DetalleCargado key={id} d={data} onBorrar={onBorrar} />;
+}
+
+function DetalleCargado({ d, onBorrar }: { d: PacienteDetalle; onBorrar?: () => Promise<void> }) {
   const qc = useQueryClient();
   const p = d.paciente;
-  const [form, setForm] = useState({ nombre: p.nombre, email: p.email ?? "", empresa: p.empresa ?? "", requiere_factura: !!p.requiere_factura });
-  useEffect(() => setForm({ nombre: p.nombre, email: p.email ?? "", empresa: p.empresa ?? "", requiere_factura: !!p.requiere_factura }), [p]);
+  const inicial = () => ({ nombre: p.nombre, email: p.email ?? "", empresa: p.empresa ?? "", requiere_factura: !!p.requiere_factura });
+  const [form, setForm] = useState(inicial);
+  useEffect(() => setForm(inicial()), [p]); // eslint-disable-line react-hooks/exhaustive-deps
   const cambio = form.nombre !== p.nombre || form.email !== (p.email ?? "") || form.empresa !== (p.empresa ?? "") || form.requiere_factura !== !!p.requiere_factura;
 
   const guardar = useMutation({
@@ -116,13 +156,14 @@ function DetalleCargado({ d }: { d: PacienteDetalle }) {
   return (
     <>
       <SheetHeader>
-        <SheetTitle>{p.nombre}</SheetTitle>
+        <p className="eyebrow">Paciente</p>
+        <SheetTitle className="text-2xl font-extrabold uppercase text-brand-ink">{p.nombre}</SheetTitle>
         <p className="text-sm text-muted-foreground">
           {p.telefono} · registrado {formatDateTime(p.created_at)} por {p.canal}
         </p>
       </SheetHeader>
-      <div className="space-y-6 px-4 pb-6 text-sm">
-        <div className="space-y-3 rounded-lg border p-3">
+      <div className="space-y-4 px-4 pb-6 text-sm">
+        <Section title="Datos de contacto">
           <div className="space-y-1.5">
             <Label htmlFor="nombre">Nombre</Label>
             <Input id="nombre" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
@@ -144,18 +185,17 @@ function DetalleCargado({ d }: { d: PacienteDetalle }) {
           <Button size="sm" disabled={!cambio || form.nombre.trim().length < 2 || guardar.isPending} onClick={() => guardar.mutate()}>
             Guardar cambios
           </Button>
-        </div>
+        </Section>
 
-        <section>
-          <h3 className="mb-2 font-semibold">Citas ({d.citas.length})</h3>
+        <Section title={`Citas (${d.citas.length})`}>
           <ul className="space-y-2">
             {d.citas.map((c) => (
               <li key={c.folio} className="rounded-lg border p-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium">
+                  <span className="font-semibold">
                     {formatDate(c.fecha)} · {c.hora}
                   </span>
-                  <span className={cn("rounded px-1.5 py-0.5 text-xs", ESTADOS_CITA[c.estado].clase)}>{ESTADOS_CITA[c.estado].label}</span>
+                  <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", ESTADOS_CITA[c.estado].clase)}>{ESTADOS_CITA[c.estado].label}</span>
                 </div>
                 <p className="text-muted-foreground">
                   {c.sucursal} · {c.folio} · {c.canal}
@@ -165,38 +205,53 @@ function DetalleCargado({ d }: { d: PacienteDetalle }) {
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
 
         {d.cotizaciones.length > 0 && (
-          <section>
-            <h3 className="mb-2 font-semibold">Cotizaciones ({d.cotizaciones.length})</h3>
+          <Section title={`Cotizaciones (${d.cotizaciones.length})`}>
             <ul className="divide-y rounded-lg border">
               {d.cotizaciones.map((q) => (
                 <li key={q.folio} className="flex justify-between px-3 py-2">
                   <span>
                     {q.folio} <span className="text-muted-foreground">· {q.estado} · {formatDate(q.created_at)}</span>
                   </span>
-                  <span>{money(q.subtotal)}{q.con_pendientes ? "*" : ""}</span>
+                  <span className="tabular">
+                    {money(q.subtotal)}
+                    {q.con_pendientes ? "*" : ""}
+                  </span>
                 </li>
               ))}
             </ul>
-          </section>
+          </Section>
         )}
 
         {d.conversaciones.length > 0 && (
-          <section>
-            <h3 className="mb-2 font-semibold">Conversaciones ({d.conversaciones.length})</h3>
+          <Section title={`Conversaciones (${d.conversaciones.length})`}>
             <ul className="divide-y rounded-lg border">
               {d.conversaciones.map((c) => (
                 <li key={c.unique_id}>
                   <Link to="/conversaciones" search={{ id: c.unique_id }} className="flex justify-between px-3 py-2 hover:bg-muted/60">
-                    <span className="capitalize">{c.canal} · {formatDateTime(c.updated_at)}</span>
-                    <span className="text-muted-foreground">{c.mensajes} msj</span>
+                    <span className="capitalize">
+                      {c.canal} · {formatDateTime(c.updated_at)}
+                    </span>
+                    <span className="text-muted-foreground">{c.mensajes} mensajes</span>
                   </Link>
                 </li>
               ))}
             </ul>
-          </section>
+          </Section>
+        )}
+
+        {onBorrar && (
+          <div className="flex justify-end border-t pt-4">
+            <BorrarConConfirmacion
+              variante="boton"
+              etiqueta="Eliminar paciente"
+              titulo="¿Eliminar este paciente?"
+              descripcion={<DescripcionBorrado nombre={p.nombre} citas={d.citas.length} cotizaciones={d.cotizaciones.length} />}
+              onConfirmar={onBorrar}
+            />
+          </div>
         )}
       </div>
     </>

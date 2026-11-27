@@ -33,12 +33,13 @@ function AuthGate() {
 
   useEffect(() => {
     if (estado === "fuera" && !enLogin) navigate({ to: "/login" });
-    if (estado === "dentro" && (enLogin || pathname === "/")) navigate({ to: "/conversaciones" });
+    // Al entrar desde el formulario navega el propio login; aquí solo "/" y un login con sesión ya abierta.
+    if (estado === "dentro" && (enLogin || pathname === "/")) navigate({ to: "/conversaciones", replace: true });
   }, [estado, enLogin, pathname, navigate]);
 
   if (estado === "cargando") return <Splash />;
   if (estado === "fuera") return enLogin ? <Outlet /> : <Splash />;
-  if (enLogin) return <Splash />;
+  if (enLogin) return <Outlet />;
   return (
     <AppLayout>
       <Outlet />

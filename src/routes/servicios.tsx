@@ -1,12 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { catalogoApi, money, type ServicioFila } from "@/lib/blancarte";
 import { errorDe } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "@/components/AppLayout";
+import { PageHeader, Panel } from "@/components/ui-kit";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -15,7 +15,12 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EditorServicio } from "@/components/servicios/EditorServicio";
 
-export const Route = createFileRoute("/servicios")({ component: Servicios });
+type Busqueda = { id?: string };
+
+export const Route = createFileRoute("/servicios")({
+  validateSearch: (s: Record<string, unknown>): Busqueda => (typeof s.id === "string" ? { id: s.id } : {}),
+  component: Servicios,
+});
 
 const TODOS = "todos";
 
@@ -26,7 +31,14 @@ function Servicios() {
   const [tipo, setTipo] = useState(TODOS);
   const [activo, setActivo] = useState(TODOS);
   const [sinPrecio, setSinPrecio] = useState(false);
-  const [editando, setEditando] = useState<string | "nuevo" | null>(null);
+  const { id: idBuscado } = Route.useSearch();
+  const navigate = useNavigate({ from: "/servicios" });
+  const [editando, setEditandoEstado] = useState<string | "nuevo" | null>(idBuscado ?? null);
+  useEffect(() => setEditandoEstado(idBuscado ?? null), [idBuscado]);
+  const setEditando = (v: string | "nuevo" | null) => {
+    setEditandoEstado(v);
+    if (idBuscado) navigate({ search: {} });
+  };
 
   const { data: categorias = [] } = useQuery({ queryKey: ["categorias"], queryFn: catalogoApi.categorias });
   const filtros = {
@@ -49,8 +61,9 @@ function Servicios() {
   };
 
   return (
-    <div>
+    <>
       <PageHeader
+        eyebrow="Catálogo"
         title="Servicios"
         description={`${servicios.length} estudios y perfiles. Los cambios se ven en el sitio y en el chat en menos de 2 minutos.`}
         actions={
@@ -59,7 +72,7 @@ function Servicios() {
           </Button>
         }
       />
-      <div className="space-y-4 p-6">
+      <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -75,7 +88,7 @@ function Servicios() {
             </SelectContent>
           </Select>
           <Select value={tipo} onValueChange={setTipo}>
-            <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={TODOS}>Estudios y perfiles</SelectItem>
               <SelectItem value="estudio">Estudios</SelectItem>
@@ -83,7 +96,7 @@ function Servicios() {
             </SelectContent>
           </Select>
           <Select value={activo} onValueChange={setActivo}>
-            <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={TODOS}>Activos e inactivos</SelectItem>
               <SelectItem value="1">Activos</SelectItem>
@@ -95,7 +108,7 @@ function Servicios() {
           </label>
         </div>
 
-        <div className="rounded-xl border bg-card">
+        <Panel>
           <Table>
             <TableHeader>
               <TableRow>
@@ -148,13 +161,13 @@ function Servicios() {
               ))}
             </TableBody>
           </Table>
-        </div>
+        </Panel>
       </div>
       <Sheet open={!!editando} onOpenChange={(o) => !o && setEditando(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
           {editando && <EditorServicio key={editando} id={editando === "nuevo" ? null : editando} categorias={categorias} onListo={() => setEditando(null)} />}
         </SheetContent>
       </Sheet>
-    </div>
+    </>
   );
 }

@@ -178,6 +178,7 @@ export const pacientesApi = {
   lista: (q?: string) => api.get<{ pacientes: PacienteFila[] }>("/pacientes", { params: limpio({ q }) }).then((r) => r.data.pacientes),
   detalle: (id: number) => api.get<PacienteDetalle>(`/pacientes/${id}`).then((r) => r.data),
   actualizar: (id: number, d: Partial<{ nombre: string; email: string | null; empresa: string | null; requiere_factura: boolean }>) => api.patch(`/pacientes/${id}`, d),
+  borrar: (id: number) => api.delete<{ ok: true; citas: number; cotizaciones: number }>(`/pacientes/${id}`).then((r) => r.data),
 };
 
 export const conversacionesApi = {
@@ -185,6 +186,7 @@ export const conversacionesApi = {
     api.get<{ conversaciones: ConversacionFila[] }>("/conversaciones", { params: limpio(f) }).then((r) => r.data.conversaciones),
   detalle: (id: string) => api.get<ConversacionDetalle>(`/conversaciones/${id}`).then((r) => r.data),
   enviar: (id: string, texto: string) => api.post<{ mensaje: Mensaje; control: Control }>(`/conversaciones/${id}/mensajes`, { texto }).then((r) => r.data),
+  borrar: (id: string) => api.delete(`/conversaciones/${id}`),
   bot: (id: string, pausado: boolean) => api.patch<{ control: Control }>(`/conversaciones/${id}`, { bot_pausado: pausado }).then((r) => r.data.control),
 };
 
