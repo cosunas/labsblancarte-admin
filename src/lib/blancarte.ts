@@ -1,0 +1,202 @@
+import { api } from "@/lib/api";
+
+// ─── Tipos (respuestas de blancarte-api /admin) ──────────────────────────────
+
+export type Categoria = { id: string; nombre: string; nombre_en: string | null; orden: number; servicios: number };
+
+export type Opcion = { clave: string; valores: string[] };
+
+export type ServicioFila = {
+  id: string;
+  tipo: "estudio" | "perfil";
+  categoria_id: string;
+  categoria: string;
+  nombre: string;
+  nombre_en: string | null;
+  muestra: string | null;
+  ayuno_horas: number | null;
+  tiempo_entrega_dias: number | null;
+  precio: number | null;
+  precio_referencia: number;
+  revisado: number;
+  popular: number;
+  activo: number;
+  componentes: number;
+  updated_at: string;
+};
+
+export type Servicio = Omit<ServicioFila, "categoria" | "componentes"> & {
+  alias: string[] | null;
+  descripcion: string | null;
+  descripcion_en: string | null;
+  preparacion: string | null;
+  opciones: Opcion[] | null;
+  fuente_catalogo: "docx" | "sitio";
+  fuente_url: string | null;
+  componentes: { id: string; nombre: string; tipo: string; precio: number | null }[];
+  en_perfiles: { id: string; nombre: string }[];
+};
+
+export type ServicioCambios = Partial<{
+  id: string;
+  tipo: "estudio" | "perfil";
+  categoria_id: string;
+  nombre: string;
+  nombre_en: string | null;
+  alias: string[] | null;
+  descripcion: string | null;
+  descripcion_en: string | null;
+  preparacion: string | null;
+  muestra: string | null;
+  ayuno_horas: number | null;
+  tiempo_entrega_dias: number | null;
+  precio: number | null;
+  precio_referencia: boolean;
+  opciones: Opcion[] | null;
+  fuente_url: string | null;
+  revisado: boolean;
+  popular: boolean;
+  activo: boolean;
+  componentes: string[];
+}>;
+
+export type Sucursal = { id: string; nombre: string; es_matriz: number; domicilio: string; telefono: string; slot_min: number; capacidad_slot: number; activo: number };
+
+export type EstadoCita = "pendiente" | "confirmada" | "cancelada" | "atendida" | "no_asistio";
+
+export type Cita = {
+  folio: string;
+  estado: EstadoCita;
+  fecha: string;
+  hora: string;
+  sucursal_id: string;
+  sucursal: string;
+  slot_min: number;
+  lead_id: number;
+  nombre: string;
+  telefono: string;
+  email: string | null;
+  empresa: string | null;
+  fecha_nacimiento: string | null;
+  tiene_orden_medica: number;
+  notas: string | null;
+  canal: string;
+  cotizacion_folio: string | null;
+  conversacion_id: string | null;
+  created_at: string;
+  estudios: { servicio_id: string; nombre: string; opcion: string | null; precio: number | null }[];
+};
+
+export type PacienteFila = {
+  id: number;
+  nombre: string;
+  telefono: string;
+  email: string | null;
+  empresa: string | null;
+  requiere_factura: number;
+  canal: string;
+  created_at: string;
+  citas: number;
+  fecha_nacimiento: string | null;
+  ultima_cita: string | null;
+  proxima_cita: string | null;
+};
+
+export type PacienteDetalle = {
+  paciente: { id: number; nombre: string; telefono: string; email: string | null; empresa: string | null; requiere_factura: number; canal: string; visitor_id: string | null; created_at: string };
+  citas: { folio: string; estado: EstadoCita; fecha: string; hora: string; sucursal: string; canal: string; notas: string | null; estudios: string | null }[];
+  cotizaciones: { folio: string; estado: string; subtotal: number; con_pendientes: number; vigencia: string; created_at: string }[];
+  conversaciones: { unique_id: string; canal: string; created_at: string; updated_at: string; mensajes: number }[];
+};
+
+export type Canal = "livechat" | "whatsapp";
+
+export type ConversacionFila = {
+  unique_id: string;
+  visitor_id: string;
+  canal: Canal;
+  idioma: string;
+  cerrada: number;
+  costo_usd: number;
+  created_at: string;
+  updated_at: string;
+  bot_pausado: boolean;
+  pausado_hasta: string | null;
+  pausado_por: string | null;
+  paciente_id: number | null;
+  nombre: string | null;
+  telefono: string | null;
+  preguntas: number;
+  ultimo_texto: string | null;
+  ultimo_role: "user" | "assistant" | null;
+};
+
+export type Control = { bot_pausado: boolean; pausado_hasta: string | null; pausado_por: string | null; pausado_en: string | null };
+
+export type Mensaje = {
+  id: number;
+  role: "user" | "assistant";
+  tipo: "pregunta" | "respuesta" | "pausado";
+  texto: string | null;
+  pagina: string | null;
+  autor_nombre: string | null;
+  de: "cliente" | "bot" | "asesor";
+  created_at: string;
+};
+
+export type ConversacionDetalle = {
+  conversacion: { unique_id: string; visitor_id: string; canal: Canal; idioma: string; cerrada: number; costo_usd: number; created_at: string; updated_at: string; paciente_id: number | null; nombre: string | null; telefono: string | null; email: string | null };
+  control: Control;
+  mensajes: Mensaje[];
+};
+
+// ─── Llamadas ────────────────────────────────────────────────────────────────
+
+const limpio = (p: Record<string, string | undefined>) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== ""));
+
+export const catalogoApi = {
+  categorias: () => api.get<{ categorias: Categoria[] }>("/categorias").then((r) => r.data.categorias),
+  servicios: (f: { q?: string; categoria?: string; tipo?: string; activo?: string; sin_precio?: string } = {}) =>
+    api.get<{ servicios: ServicioFila[] }>("/servicios", { params: limpio(f) }).then((r) => r.data.servicios),
+  servicio: (id: string) => api.get<{ servicio: Servicio }>(`/servicios/${encodeURIComponent(id)}`).then((r) => r.data.servicio),
+  crear: (d: ServicioCambios) => api.post("/servicios", d),
+  actualizar: (id: string, d: ServicioCambios) => api.patch(`/servicios/${encodeURIComponent(id)}`, d),
+};
+
+export const sucursalesApi = {
+  lista: () => api.get<{ sucursales: Sucursal[] }>("/sucursales").then((r) => r.data.sucursales),
+};
+
+export const citasApi = {
+  lista: (f: { desde?: string; hasta?: string; sucursal?: string; estado?: string }) =>
+    api.get<{ citas: Cita[] }>("/citas", { params: limpio(f) }).then((r) => r.data.citas),
+  actualizar: (folio: string, d: Partial<{ estado: EstadoCita; notas: string | null; fecha: string; hora: string; sucursal_id: string }>) =>
+    api.patch(`/citas/${encodeURIComponent(folio)}`, d),
+};
+
+export const pacientesApi = {
+  lista: (q?: string) => api.get<{ pacientes: PacienteFila[] }>("/pacientes", { params: limpio({ q }) }).then((r) => r.data.pacientes),
+  detalle: (id: number) => api.get<PacienteDetalle>(`/pacientes/${id}`).then((r) => r.data),
+  actualizar: (id: number, d: Partial<{ nombre: string; email: string | null; empresa: string | null; requiere_factura: boolean }>) => api.patch(`/pacientes/${id}`, d),
+};
+
+export const conversacionesApi = {
+  lista: (f: { canal?: string; q?: string; pausado?: string } = {}) =>
+    api.get<{ conversaciones: ConversacionFila[] }>("/conversaciones", { params: limpio(f) }).then((r) => r.data.conversaciones),
+  detalle: (id: string) => api.get<ConversacionDetalle>(`/conversaciones/${id}`).then((r) => r.data),
+  enviar: (id: string, texto: string) => api.post<{ mensaje: Mensaje; control: Control }>(`/conversaciones/${id}/mensajes`, { texto }).then((r) => r.data),
+  bot: (id: string, pausado: boolean) => api.patch<{ control: Control }>(`/conversaciones/${id}`, { bot_pausado: pausado }).then((r) => r.data.control),
+};
+
+// ─── Etiquetas ───────────────────────────────────────────────────────────────
+
+export const ESTADOS_CITA: Record<EstadoCita, { label: string; color: string; clase: string }> = {
+  pendiente: { label: "Pendiente", color: "#d4a017", clase: "bg-warning-soft text-warning-foreground" },
+  confirmada: { label: "Confirmada", color: "#0a5b77", clase: "bg-info-soft text-info" },
+  atendida: { label: "Atendida", color: "#2e9e6b", clase: "bg-success-soft text-success" },
+  no_asistio: { label: "No asistió", color: "#8a8fa3", clase: "bg-muted text-muted-foreground" },
+  cancelada: { label: "Cancelada", color: "#c94b4b", clase: "bg-danger-soft text-danger" },
+};
+
+export const money = (n: number | null | undefined) =>
+  n == null ? "Por confirmar" : new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 2 }).format(n);

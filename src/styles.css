@@ -1,0 +1,171 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-soft: var(--info-soft);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-danger-soft: var(--danger-soft);
+  --color-purple: var(--purple);
+  --color-purple-foreground: var(--purple-foreground);
+  --color-purple-soft: var(--purple-soft);
+
+  --text-xs: 0.65625rem;
+  --text-xs--line-height: 0.875rem;
+  --text-sm: 0.765625rem;
+  --text-sm--line-height: 1.09375rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.3125rem;
+  --text-lg: 0.984375rem;
+  --text-lg--line-height: 1.53125rem;
+  --text-xl: 1.09375rem;
+  --text-xl--line-height: 1.53125rem;
+  --text-2xl: 1.3125rem;
+  --text-2xl--line-height: 1.75rem;
+  --text-3xl: 1.640625rem;
+  --text-3xl--line-height: 1.96875rem;
+  --text-4xl: 1.96875rem;
+  --text-4xl--line-height: 2.1875rem;
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.985 0.002 247);
+  --foreground: #0b0c33;
+  --card: oklch(1 0 0);
+  --card-foreground: #0b0c33;
+  --popover: oklch(1 0 0);
+  --popover-foreground: #0b0c33;
+  --primary: #0a5b77;
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.97 0.005 250);
+  --secondary-foreground: oklch(0.25 0.03 260);
+  --muted: oklch(0.965 0.005 250);
+  --muted-foreground: oklch(0.55 0.02 260);
+  --accent: oklch(0.96 0.01 250);
+  --accent-foreground: oklch(0.2 0.03 260);
+  --destructive: oklch(0.62 0.22 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.92 0.008 250);
+  --input: oklch(0.92 0.008 250);
+  --ring: #39aeb5;
+
+  --sidebar: #0b0c33;
+  --sidebar-foreground: #b9c3cc;
+  --sidebar-active: #0a5b77;
+  --sidebar-active-foreground: #ffffff;
+  --sidebar-border: #1d1f4a;
+
+  --brand: #39aeb5;
+  --brand-foreground: #0b0c33;
+
+  --success: oklch(0.62 0.16 155);
+  --success-foreground: oklch(1 0 0);
+  --success-soft: oklch(0.95 0.05 155);
+  --warning: oklch(0.75 0.15 75);
+  --warning-foreground: oklch(0.3 0.08 70);
+  --warning-soft: oklch(0.96 0.07 85);
+  --info: oklch(0.6 0.18 240);
+  --info-foreground: oklch(1 0 0);
+  --info-soft: oklch(0.95 0.04 240);
+  --danger: oklch(0.63 0.22 25);
+  --danger-foreground: oklch(1 0 0);
+  --danger-soft: oklch(0.95 0.05 25);
+  --purple: oklch(0.6 0.2 300);
+  --purple-foreground: oklch(1 0 0);
+  --purple-soft: oklch(0.95 0.05 300);
+
+  --chart-1: #0a5b77;
+  --chart-2: oklch(0.62 0.16 155);
+  --chart-3: oklch(0.75 0.15 75);
+  --chart-4: oklch(0.63 0.22 25);
+  --chart-5: oklch(0.6 0.2 300);
+}
+
+@layer base {
+  * { border-color: var(--color-border); }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Inter", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .field-label {
+    @apply block text-xs font-medium text-muted-foreground mb-1;
+  }
+  .field-input {
+    @apply h-9 w-full rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-info;
+  }
+}
+
+/* FullCalendar con los colores del panel */
+.fc {
+  --fc-border-color: var(--color-border);
+  --fc-today-bg-color: color-mix(in oklab, var(--brand) 10%, transparent);
+  --fc-button-bg-color: var(--color-card);
+  --fc-button-text-color: var(--color-foreground);
+  --fc-button-border-color: var(--color-border);
+  --fc-button-hover-bg-color: var(--color-muted);
+  --fc-button-hover-border-color: var(--color-border);
+  --fc-button-active-bg-color: var(--color-primary);
+  --fc-button-active-border-color: var(--color-primary);
+  font-size: var(--text-sm);
+}
+.fc .fc-button-primary:not(:disabled).fc-button-active { color: var(--color-primary-foreground); }
+.fc .fc-button { font-size: var(--text-sm); text-transform: capitalize; box-shadow: none !important; }
+.fc .fc-toolbar-title { font-size: var(--text-xl); font-weight: 600; text-transform: capitalize; }
+.fc .fc-event { cursor: pointer; border-radius: 6px; padding: 1px 3px; }
+.fc .fc-timegrid-slot { height: 2.25rem; }
