@@ -1,46 +1,71 @@
-import axios, { AxiosError } from "axios";
+import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 
-// Cliente de blancarte-api /admin. El token (JWT de POST /admin/auth/login) vive
-// en sessionStorage: se pierde al cerrar la pestaña y dura 12 h en la API.
+// Cliente de blancarte-api /admin. Sesión como en Licon:
+//   - access token (JWT de 15 min) solo en memoria: nada en localStorage ni sessionStorage.
+//   - refresh token en cookie httpOnly que pone la API (path /admin/auth): el JS
+//     de la página no puede leerlo. POST /auth/refresh lo rota y da otro access token.
+// Al abrir el panel y ante un 401 se renueva una sola vez y se reintenta la petición.
 
 export const baseURL = (import.meta.env.VITE_API_URL || "http://localhost:4010").replace(/\/+$/, "");
-const TOKEN_KEY = "blancarte.admin.token";
 
-export function getToken(): string | null {
-  try {
-    return sessionStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-export function setToken(token: string | null) {
-  try {
-    if (token) sessionStorage.setItem(TOKEN_KEY, token);
-    else sessionStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* sin almacenamiento */
-  }
-}
+export type UsuarioSesion = { id: number | null; nombre: string; email?: string; rol: "admin" | "asesor" };
 
-/** Se dispara cuando la API responde 401 (sesión vencida). */
+let accessToken: string | null = null;
+export const getToken = () => accessToken;
+export const setToken = (t: string | null) => {
+  accessToken = t;
+};
+
+/** Se dispara cuando la sesión ya no se puede renovar. */
 export const SESION_VENCIDA = "blancarte:sesion-vencida";
 
-export const api = axios.create({ baseURL: `${baseURL}/admin` });
+export const api = axios.create({ baseURL: `${baseURL}/admin`, withCredentials: true });
+// Sin interceptores: para refresh/logout (evita bucles).
+const crudo = axios.create({ baseURL: `${baseURL}/admin`, withCredentials: true });
+
+let enCurso: Promise<{ token: string; usuario: UsuarioSesion } | null> | null = null;
+
+/** Renueva el access token con la cookie. Una sola petición aunque la pidan varias a la vez. */
+export function refrescar(): Promise<{ token: string; usuario: UsuarioSesion } | null> {
+  enCurso ??= crudo
+    .post<{ token: string; usuario: UsuarioSesion }>("/auth/refresh")
+    .then((r) => {
+      setToken(r.data.token);
+      return r.data;
+    })
+    .catch(() => {
+      setToken(null);
+      return null;
+    })
+    .finally(() => {
+      enCurso = null;
+    });
+  return enCurso;
+}
+
+export async function cerrarSesion() {
+  setToken(null);
+  await crudo.post("/auth/logout").catch(() => {});
+}
 
 api.interceptors.request.use((config) => {
-  const token = getToken();
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
   return config;
 });
 
 api.interceptors.response.use(
   (r) => r,
-  (err: AxiosError) => {
-    if (err.response?.status === 401 && !err.config?.url?.includes("/auth/login")) {
-      setToken(null);
+  async (err: AxiosError) => {
+    const config = err.config as (InternalAxiosRequestConfig & { _reintento?: boolean }) | undefined;
+    if (err.response?.status !== 401 || !config || config._reintento || config.url?.includes("/auth/login")) throw err;
+    config._reintento = true;
+    const s = await refrescar();
+    if (!s) {
       window.dispatchEvent(new Event(SESION_VENCIDA));
+      throw err;
     }
-    return Promise.reject(err);
+    config.headers.Authorization = `Bearer ${s.token}`;
+    return api(config);
   },
 );
 

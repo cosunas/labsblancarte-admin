@@ -21,6 +21,6 @@ El origen del panel (p. ej. `http://localhost:5173`) debe estar en `ADMIN_ORIGIN
 ## Estructura
 
 - `src/routes/`: una ruta por pestaña (rutas por archivo de TanStack Router; `routeTree.gen.ts` se genera solo).
-- `src/lib/api.ts`: axios con el token de sesión (sessionStorage). `src/lib/blancarte.ts`: tipos y llamadas.
+- `src/lib/api.ts`: axios con el access token solo en memoria; el refresh token es una cookie httpOnly de la API. Al abrir y ante un 401 renueva una vez (`/auth/refresh`) y reintenta. `src/lib/blancarte.ts`: tipos y llamadas.
 - `src/lib/ws.ts` + `src/hooks/usePanelEventos.ts`: WebSocket compartido con reconexión (adaptado de Licon). Sin socket, el hilo se consulta cada 15 s.
 - `src/components/conversaciones/Hilo.tsx`: hilo, control del bot y caja de respuesta.

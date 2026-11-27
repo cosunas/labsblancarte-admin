@@ -1,4 +1,4 @@
-import { baseURL, getToken } from "@/lib/api";
+import { baseURL, getToken, refrescar } from "@/lib/api";
 
 /**
  * Un WebSocket para todo el panel (`/ws/panel` en blancarte-api, lib/livechat.js),
@@ -29,6 +29,7 @@ let listo = false;
 let espera = ESPERA_INICIAL_MS;
 let reintento: ReturnType<typeof setTimeout> | undefined;
 let cierre: ReturnType<typeof setTimeout> | undefined;
+let renovarToken = false;
 
 const urlPanel = () => `${baseURL.replace(/^http/, "ws")}/ws/panel`;
 const conversaciones = () => [...oyentes.keys()].filter((k) => k !== ACTIVIDAD);
@@ -43,11 +44,14 @@ function enviar(ws: WebSocket, tipo: "suscribir" | "desuscribir", ids: string[])
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ tipo, conversaciones: ids }));
 }
 
-function conectar() {
+async function conectar() {
   clearTimeout(reintento);
   if (socket || !oyentes.size) return;
-  const token = getToken();
+  // El access token dura poco: si el servidor lo rechazó (4001) se renueva antes de reintentar.
+  const token = renovarToken || !getToken() ? (await refrescar())?.token : getToken();
+  renovarToken = false;
   if (!token) return; // sin sesión: las llamadas REST llevan al login
+  if (socket || !oyentes.size) return;
 
   const ws = new WebSocket(urlPanel());
   socket = ws;
@@ -73,8 +77,9 @@ function conectar() {
   ws.onclose = (ev) => {
     if (socket === ws) socket = null;
     marcarListo(false);
-    if (!oyentes.size || ev.code === SIN_AUTH) return;
-    reintento = setTimeout(conectar, espera);
+    if (!oyentes.size) return;
+    renovarToken = ev.code === SIN_AUTH;
+    reintento = setTimeout(() => void conectar(), espera);
     espera = Math.min(espera * 2, ESPERA_MAX_MS);
   };
 }
@@ -89,7 +94,7 @@ function escuchar(clave: string, fn: Oyente, onConexion?: OyenteConexion): () =>
     oyentesConexion.add(onConexion);
     onConexion(listo);
   }
-  if (!socket) conectar();
+  if (!socket) void conectar();
   else if (nuevo && listo && clave !== ACTIVIDAD) enviar(socket, "suscribir", [clave]);
 
   return () => {

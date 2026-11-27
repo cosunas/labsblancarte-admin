@@ -1,34 +1,28 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { SESION_VENCIDA, api, getToken, setToken } from "@/lib/api";
+import { SESION_VENCIDA, api, cerrarSesion, refrescar, setToken, type UsuarioSesion } from "@/lib/api";
 
-export type Usuario = { id: number | null; nombre: string; email?: string; rol: "admin" | "asesor" };
+export type Usuario = UsuarioSesion;
 type Estado = "cargando" | "dentro" | "fuera";
 
 type Ctx = {
   estado: Estado;
   usuario: Usuario | null;
   entrar: (email: string, password: string) => Promise<void>;
-  salir: () => void;
+  salir: () => Promise<void>;
 };
 
 const AuthCtx = createContext<Ctx | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [estado, setEstado] = useState<Estado>(getToken() ? "cargando" : "fuera");
+  const [estado, setEstado] = useState<Estado>("cargando");
   const [usuario, setUsuario] = useState<Usuario | null>(null);
 
+  // Al abrir: si la cookie de sesión sigue vigente, se obtiene un access token nuevo.
   useEffect(() => {
-    if (!getToken()) return;
-    api
-      .get<{ usuario: Usuario }>("/auth/yo")
-      .then((r) => {
-        setUsuario(r.data.usuario);
-        setEstado("dentro");
-      })
-      .catch(() => {
-        setToken(null);
-        setEstado("fuera");
-      });
+    refrescar().then((s) => {
+      setUsuario(s?.usuario ?? null);
+      setEstado(s ? "dentro" : "fuera");
+    });
   }, []);
 
   useEffect(() => {
@@ -47,8 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEstado("dentro");
   }, []);
 
-  const salir = useCallback(() => {
-    setToken(null);
+  const salir = useCallback(async () => {
+    await cerrarSesion();
     setUsuario(null);
     setEstado("fuera");
   }, []);
