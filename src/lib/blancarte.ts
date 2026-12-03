@@ -60,9 +60,12 @@ export type ServicioCambios = Partial<{
   componentes: string[];
 }>;
 
-export type Sucursal = { id: string; nombre: string; es_matriz: number; domicilio: string; telefono: string; slot_min: number; capacidad_slot: number; activo: number };
+export type Sucursal = { id: string; nombre: string; es_matriz: number; domicilio: string; telefono: string; slot_min: number; capacidad_slot: number; activo: number; devellab_branch_id: number | null };
 
 export type EstadoCita = "pendiente" | "confirmada" | "cancelada" | "atendida" | "no_asistio";
+
+/** Envío de la cita a Devellab (se manda el día de la cita, ver blancarte-api/lib/devellab-ordenes.js). */
+export type EstadoDevellab = "no_aplica" | "pendiente" | "enviando" | "enviada" | "error" | "vencida";
 
 export type Cita = {
   folio: string;
@@ -84,6 +87,15 @@ export type Cita = {
   cotizacion_folio: string | null;
   conversacion_id: string | null;
   created_at: string;
+  paciente_nombre: string | null;
+  paciente_apellidos: string | null;
+  paciente_sexo: "M" | "F" | null;
+  devellab_estado: EstadoDevellab;
+  devellab_intentos: number;
+  devellab_error: string | null;
+  devellab_patient_id: number | null;
+  devellab_order_id: number | null;
+  devellab_enviada_at: string | null;
   estudios: { servicio_id: string; nombre: string; opcion: string | null; precio: number | null }[];
 };
 
@@ -103,8 +115,11 @@ export type PacienteFila = {
 };
 
 export type PacienteDetalle = {
-  paciente: { id: number; nombre: string; telefono: string; email: string | null; empresa: string | null; requiere_factura: number; canal: string; visitor_id: string | null; created_at: string };
-  citas: { folio: string; estado: EstadoCita; fecha: string; hora: string; sucursal: string; canal: string; notas: string | null; estudios: string | null }[];
+  paciente: {
+    id: number; nombre: string; telefono: string; email: string | null; empresa: string | null; requiere_factura: number; canal: string; visitor_id: string | null; created_at: string;
+    paciente_nombre: string | null; paciente_apellidos: string | null; paciente_sexo: "M" | "F" | null; fecha_nacimiento: string | null; devellab_patient_id: number | null;
+  };
+  citas: { folio: string; estado: EstadoCita; fecha: string; hora: string; sucursal: string; canal: string; notas: string | null; estudios: string | null; devellab_estado: EstadoDevellab; devellab_order_id: number | null }[];
   cotizaciones: { folio: string; estado: string; subtotal: number; con_pendientes: number; vigencia: string; created_at: string }[];
   conversaciones: { unique_id: string; canal: string; created_at: string; updated_at: string; mensajes: number }[];
 };
@@ -165,13 +180,44 @@ export const catalogoApi = {
 
 export const sucursalesApi = {
   lista: () => api.get<{ sucursales: Sucursal[] }>("/sucursales").then((r) => r.data.sucursales),
+  actualizar: (id: string, d: Partial<{ devellab_branch_id: number | null }>) => api.patch(`/sucursales/${encodeURIComponent(id)}`, d),
 };
+
+export type CitaCambios = Partial<{
+  estado: EstadoCita;
+  notas: string | null;
+  fecha: string;
+  hora: string;
+  sucursal_id: string;
+  paciente_nombre: string | null;
+  paciente_apellidos: string | null;
+  paciente_sexo: "M" | "F" | null;
+  fecha_nacimiento: string | null;
+}>;
 
 export const citasApi = {
   lista: (f: { desde?: string; hasta?: string; sucursal?: string; estado?: string }) =>
     api.get<{ citas: Cita[] }>("/citas", { params: limpio(f) }).then((r) => r.data.citas),
-  actualizar: (folio: string, d: Partial<{ estado: EstadoCita; notas: string | null; fecha: string; hora: string; sucursal_id: string }>) =>
-    api.patch(`/citas/${encodeURIComponent(folio)}`, d),
+  actualizar: (folio: string, d: CitaCambios) =>
+    api.patch<{ ok: true; devellab_estado: EstadoDevellab; aviso?: string }>(`/citas/${encodeURIComponent(folio)}`, d).then((r) => r.data),
+  enviarDevellab: (folio: string) =>
+    api
+      .post<{ ok: boolean; devellab_estado: EstadoDevellab; devellab_order_id: number | null; devellab_error: string | null }>(`/citas/${encodeURIComponent(folio)}/devellab`)
+      .then((r) => r.data),
+};
+
+export type ConfigDevellab = {
+  devellab_hora_envio: string;
+  devellab_envio_activo: boolean;
+  vigilante_en_este_proceso: boolean;
+  customer_configurado: boolean;
+  sucursales_sin_branch: number;
+  cola: { pendientes: number; errores: number; vencidas: number };
+};
+
+export const configuracionApi = {
+  ver: () => api.get<ConfigDevellab>("/configuracion").then((r) => r.data),
+  actualizar: (d: Partial<{ devellab_hora_envio: string; devellab_envio_activo: boolean }>) => api.patch("/configuracion", d),
 };
 
 export const pacientesApi = {
@@ -198,6 +244,15 @@ export const ESTADOS_CITA: Record<EstadoCita, { label: string; color: string; cl
   atendida: { label: "Atendida", color: "#2e9e6b", clase: "bg-success-soft text-success" },
   no_asistio: { label: "No asistió", color: "#8a8fa3", clase: "bg-muted text-muted-foreground" },
   cancelada: { label: "Cancelada", color: "#c94b4b", clase: "bg-danger-soft text-danger" },
+};
+
+export const ESTADOS_DEVELLAB: Record<EstadoDevellab, { label: string; clase: string }> = {
+  no_aplica: { label: "Sin enviar (no confirmada)", clase: "bg-muted text-muted-foreground" },
+  pendiente: { label: "Se envía el día de la cita", clase: "bg-info-soft text-info" },
+  enviando: { label: "Enviando / verificando", clase: "bg-warning-soft text-warning-foreground" },
+  enviada: { label: "En Devellab", clase: "bg-success-soft text-success" },
+  error: { label: "Error al enviar", clase: "bg-danger-soft text-danger" },
+  vencida: { label: "No se envió (pasó el día)", clase: "bg-danger-soft text-danger" },
 };
 
 export const money = (n: number | null | undefined) =>

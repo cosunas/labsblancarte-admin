@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -8,13 +8,26 @@ import interactionPlugin from "@fullcalendar/interaction";
 import esLocale from "@fullcalendar/core/locales/es";
 import type { EventDropArg, EventInput } from "@fullcalendar/core";
 import { toast } from "sonner";
-import { ESTADOS_CITA, citasApi, money, sucursalesApi, type Cita, type EstadoCita } from "@/lib/blancarte";
+import {
+  ESTADOS_CITA,
+  ESTADOS_DEVELLAB,
+  citasApi,
+  configuracionApi,
+  money,
+  sucursalesApi,
+  type Cita,
+  type CitaCambios,
+  type EstadoCita,
+} from "@/lib/blancarte";
 import { errorDe } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { PageHeader } from "@/components/ui-kit";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
@@ -26,6 +39,8 @@ const sumarMin = (hora: string, min: number) => {
   const t = h * 60 + m + min;
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 };
+/** Hoy en Mexicali (las citas y el envío a Devellab usan esa zona). */
+const hoyMexicali = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Tijuana" }).format(new Date());
 
 function Calendario() {
   const qc = useQueryClient();
@@ -33,6 +48,7 @@ function Calendario() {
   const [sucursal, setSucursal] = useState(TODAS);
   const [verCanceladas, setVerCanceladas] = useState(false);
   const [abierta, setAbierta] = useState<string | null>(null);
+  const [verEnvio, setVerEnvio] = useState(false);
 
   const { data: sucursales = [] } = useQuery({ queryKey: ["sucursales"], queryFn: sucursalesApi.lista });
   const filtros = { ...rango, sucursal: sucursal === TODAS ? undefined : sucursal };
@@ -49,7 +65,7 @@ function Calendario() {
         .filter((c) => verCanceladas || c.estado !== "cancelada")
         .map((c) => ({
           id: c.folio,
-          title: `${c.nombre}${sucursal === TODAS ? ` · ${c.sucursal}` : ""}`,
+          title: `${c.nombre}${sucursal === TODAS ? ` · ${c.sucursal}` : ""}${c.devellab_estado === "enviada" ? " ✓" : c.devellab_estado === "error" || c.devellab_estado === "vencida" ? " ⚠" : ""}`,
           start: `${c.fecha}T${c.hora}`,
           end: `${c.fecha}T${sumarMin(c.hora, c.slot_min || 15)}`,
           backgroundColor: ESTADOS_CITA[c.estado].color,
@@ -61,8 +77,9 @@ function Calendario() {
 
   const mover = useMutation({
     mutationFn: ({ folio, fecha, hora }: { folio: string; fecha: string; hora: string }) => citasApi.actualizar(folio, { fecha, hora }),
-    onSuccess: () => {
+    onSuccess: (r) => {
       toast.success("Cita reagendada");
+      if (r.aviso) toast.warning(r.aviso, { duration: 10_000 });
       qc.invalidateQueries({ queryKey: ["citas"] });
     },
   });
@@ -89,7 +106,7 @@ function Calendario() {
       <PageHeader
         eyebrow="Agenda"
         title="Calendario"
-        description="Citas agendadas desde el sitio y el chat. Arrastra una cita para reagendarla."
+        description="Citas agendadas desde el sitio y el chat. Arrastra una cita para reagendarla. Las confirmadas se envían a Devellab el día de la cita."
         actions={
           <>
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -109,6 +126,9 @@ function Calendario() {
                 ))}
               </SelectContent>
             </Select>
+            <Button variant="outline" onClick={() => setVerEnvio(true)}>
+              Envío a Devellab
+            </Button>
           </>
         }
       />
@@ -119,6 +139,7 @@ function Calendario() {
             {v.label}
           </span>
         ))}
+        <span>✓ en Devellab · ⚠ no se pudo enviar</span>
       </div>
       <div className="h-[calc(100dvh-18rem)] min-h-[34rem] lg:h-[calc(100dvh-15.5rem)]">
         <div className="h-full rounded-xl border bg-card p-3 shadow-sm">
@@ -149,24 +170,66 @@ function Calendario() {
         </div>
       </div>
       <Sheet open={!!cita} onOpenChange={(o) => !o && setAbierta(null)}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">{cita && <DetalleCita cita={cita} />}</SheetContent>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md">{cita && <DetalleCita key={cita.folio} cita={cita} />}</SheetContent>
       </Sheet>
+      <Dialog open={verEnvio} onOpenChange={setVerEnvio}>
+        <DialogContent className="sm:max-w-lg">{verEnvio && <ConfigEnvio />}</DialogContent>
+      </Dialog>
     </>
   );
 }
 
+type DatosPaciente = { paciente_nombre: string; paciente_apellidos: string; paciente_sexo: "" | "M" | "F"; fecha_nacimiento: string };
+
 function DetalleCita({ cita }: { cita: Cita }) {
   const qc = useQueryClient();
   const [notas, setNotas] = useState(cita.notas ?? "");
+  const inicial: DatosPaciente = {
+    paciente_nombre: cita.paciente_nombre ?? cita.nombre ?? "",
+    paciente_apellidos: cita.paciente_apellidos ?? "",
+    paciente_sexo: cita.paciente_sexo ?? "",
+    fecha_nacimiento: cita.fecha_nacimiento ?? "",
+  };
+  const [pac, setPac] = useState<DatosPaciente>(inicial);
+  useEffect(() => setNotas(cita.notas ?? ""), [cita.notas]);
+
+  const completo = !!(pac.paciente_nombre.trim() && pac.paciente_apellidos.trim() && pac.paciente_sexo && pac.fecha_nacimiento);
+  const pacienteCambios = (): CitaCambios => ({
+    paciente_nombre: pac.paciente_nombre.trim() || null,
+    paciente_apellidos: pac.paciente_apellidos.trim() || null,
+    paciente_sexo: pac.paciente_sexo || null,
+    fecha_nacimiento: pac.fecha_nacimiento || null,
+  });
+  const pacienteCambio = JSON.stringify(pac) !== JSON.stringify(inicial);
+
   const guardar = useMutation({
-    mutationFn: (d: { estado?: EstadoCita; notas?: string | null }) => citasApi.actualizar(cita.folio, d),
-    onSuccess: () => {
+    mutationFn: (d: CitaCambios) => citasApi.actualizar(cita.folio, d),
+    onSuccess: (r) => {
       toast.success("Cita actualizada");
+      if (r.aviso) toast.warning(r.aviso, { duration: 10_000 });
       qc.invalidateQueries({ queryKey: ["citas"] });
     },
     onError: (err) => toast.error(errorDe(err)),
   });
+  const enviar = useMutation({
+    mutationFn: () => citasApi.enviarDevellab(cita.folio),
+    onSuccess: (r) => {
+      if (r.ok) toast.success(`Enviada a Devellab${r.devellab_order_id ? ` (orden ${r.devellab_order_id})` : ""}`);
+      else toast.error(r.devellab_error || "No se pudo enviar");
+      qc.invalidateQueries({ queryKey: ["citas"] });
+    },
+    onError: (err) => toast.error(errorDe(err)),
+  });
+
+  const cambiarEstado = (e: EstadoCita) => {
+    // Reconfirmar manda también los datos del paciente (Devellab los exige).
+    guardar.mutate(e === "confirmada" ? { estado: e, ...pacienteCambios() } : { estado: e });
+  };
+
   const total = cita.estudios.reduce((s, e) => s + (e.precio ?? 0), 0);
+  const dev = ESTADOS_DEVELLAB[cita.devellab_estado];
+  const esHoy = cita.fecha === hoyMexicali();
+  const puedeEnviarYa = cita.estado === "confirmada" && esHoy && ["pendiente", "error", "enviando"].includes(cita.devellab_estado);
 
   return (
     <>
@@ -181,7 +244,6 @@ function DetalleCita({ cita }: { cita: Cita }) {
           <Dato label="Sucursal">{cita.sucursal}</Dato>
           <Dato label="Teléfono">{cita.telefono}</Dato>
           <Dato label="Correo">{cita.email || "—"}</Dato>
-          <Dato label="Nacimiento">{cita.fecha_nacimiento ? formatDate(cita.fecha_nacimiento) : "—"}</Dato>
           <Dato label="Orden médica">{cita.tiene_orden_medica ? "Sí" : "No"}</Dato>
           <Dato label="Canal">{cita.canal}</Dato>
           <Dato label="Agendada">{formatDateTime(cita.created_at)}</Dato>
@@ -208,6 +270,44 @@ function DetalleCita({ cita }: { cita: Cita }) {
             <p className="text-muted-foreground">Trae orden médica; los estudios se definen en sucursal.</p>
           )}
         </div>
+
+        <div className="space-y-2 rounded-lg border p-3">
+          <p className="field-label">Paciente</p>
+          <p className="text-xs text-muted-foreground">
+            Uno por teléfono: estos datos aplican a todas sus citas y con ellos se registra en Devellab el día de su primera cita.
+            {cita.devellab_patient_id ? ` Ya está en Devellab (id ${cita.devellab_patient_id}); si los corriges aquí, corrígelos allá también.` : ""}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <Label htmlFor="pnombre">Nombre(s)</Label>
+              <Input id="pnombre" value={pac.paciente_nombre} onChange={(e) => setPac({ ...pac, paciente_nombre: e.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="papellidos">Apellidos</Label>
+              <Input id="papellidos" value={pac.paciente_apellidos} onChange={(e) => setPac({ ...pac, paciente_apellidos: e.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label>Sexo</Label>
+              <Select value={pac.paciente_sexo || undefined} onValueChange={(v) => setPac({ ...pac, paciente_sexo: v as "M" | "F" })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Elegir" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="F">Femenino</SelectItem>
+                  <SelectItem value="M">Masculino</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="pnac">Fecha de nacimiento</Label>
+              <Input id="pnac" type="date" value={pac.fecha_nacimiento} onChange={(e) => setPac({ ...pac, fecha_nacimiento: e.target.value })} />
+            </div>
+          </div>
+          <Button size="sm" variant="outline" disabled={guardar.isPending || !pacienteCambio || !completo} onClick={() => guardar.mutate(pacienteCambios())}>
+            Guardar datos del paciente
+          </Button>
+        </div>
+
         <div>
           <p className="field-label">Estado</p>
           <div className="flex flex-wrap gap-2">
@@ -216,14 +316,30 @@ function DetalleCita({ cita }: { cita: Cita }) {
                 key={e}
                 size="sm"
                 variant={cita.estado === e ? "default" : "outline"}
-                disabled={guardar.isPending || cita.estado === e}
-                onClick={() => guardar.mutate({ estado: e })}
+                disabled={guardar.isPending || cita.estado === e || (e === "confirmada" && !completo)}
+                title={e === "confirmada" && !completo ? "Completa los datos del paciente" : undefined}
+                onClick={() => cambiarEstado(e)}
               >
                 {ESTADOS_CITA[e].label}
               </Button>
             ))}
           </div>
         </div>
+
+        <div className="space-y-2 rounded-lg border p-3">
+          <p className="field-label">Devellab</p>
+          <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${dev.clase}`}>{dev.label}</span>
+          {cita.devellab_estado === "pendiente" && !esHoy && <p className="text-xs text-muted-foreground">Se enviará el {formatDate(cita.fecha)} a la hora de envío configurada.</p>}
+          {cita.devellab_order_id && <p>Orden Devellab: {cita.devellab_order_id}</p>}
+          {cita.devellab_enviada_at && <p className="text-xs text-muted-foreground">Enviada {formatDateTime(cita.devellab_enviada_at)}</p>}
+          {cita.devellab_error && cita.devellab_estado !== "enviada" && <p className="text-xs text-danger">{cita.devellab_error}</p>}
+          {puedeEnviarYa && (
+            <Button size="sm" variant="outline" disabled={enviar.isPending} onClick={() => enviar.mutate()}>
+              {cita.devellab_estado === "pendiente" ? "Enviar ahora" : "Reintentar"}
+            </Button>
+          )}
+        </div>
+
         <div className="space-y-1.5">
           <Label htmlFor="notas">Notas</Label>
           <Textarea id="notas" value={notas} onChange={(e) => setNotas(e.target.value)} rows={3} />
@@ -240,6 +356,101 @@ function DetalleCita({ cita }: { cita: Cita }) {
               Ver conversación
             </Link>
           )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Hora de envío, encendido y la sucursal de Devellab de cada sucursal. */
+function ConfigEnvio() {
+  const qc = useQueryClient();
+  const { data: cfg } = useQuery({ queryKey: ["configuracion"], queryFn: configuracionApi.ver });
+  const { data: sucursales = [] } = useQuery({ queryKey: ["sucursales"], queryFn: sucursalesApi.lista });
+  const [hora, setHora] = useState("");
+  const [branches, setBranches] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (cfg) setHora(cfg.devellab_hora_envio);
+  }, [cfg]);
+  useEffect(() => {
+    setBranches(Object.fromEntries(sucursales.map((s) => [s.id, s.devellab_branch_id == null ? "" : String(s.devellab_branch_id)])));
+  }, [sucursales]);
+
+  const guardarCfg = useMutation({
+    mutationFn: configuracionApi.actualizar,
+    onSuccess: () => {
+      toast.success("Configuración guardada");
+      qc.invalidateQueries({ queryKey: ["configuracion"] });
+    },
+    onError: (err) => toast.error(errorDe(err)),
+  });
+  const guardarBranch = useMutation({
+    mutationFn: ({ id, v }: { id: string; v: string }) => sucursalesApi.actualizar(id, { devellab_branch_id: v.trim() ? Number(v) : null }),
+    onSuccess: () => {
+      toast.success("Sucursal actualizada");
+      qc.invalidateQueries({ queryKey: ["sucursales"] });
+      qc.invalidateQueries({ queryKey: ["configuracion"] });
+    },
+    onError: (err) => toast.error(errorDe(err)),
+  });
+
+  if (!cfg) return <p className="text-sm text-muted-foreground">Cargando…</p>;
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Envío de citas a Devellab</DialogTitle>
+        <DialogDescription>
+          Devellab registra cada orden con la fecha en que se crea, así que las citas se envían el día de la cita (hora de Mexicali); el paciente se crea allá en ese momento si
+          aún no existe. Las agendadas para el mismo día se envían en cuanto se agendan.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="space-y-4 text-sm">
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="activo">Envío automático</Label>
+          <Switch id="activo" checked={cfg.devellab_envio_activo} disabled={guardarCfg.isPending} onCheckedChange={(v) => guardarCfg.mutate({ devellab_envio_activo: v })} />
+        </div>
+        <div className="flex items-end gap-2">
+          <div className="space-y-1">
+            <Label htmlFor="hora">Hora de envío (Mexicali)</Label>
+            <Input id="hora" type="time" value={hora} onChange={(e) => setHora(e.target.value)} className="w-32" />
+          </div>
+          <Button size="sm" variant="outline" disabled={guardarCfg.isPending || !hora || hora === cfg.devellab_hora_envio} onClick={() => guardarCfg.mutate({ devellab_hora_envio: hora })}>
+            Guardar hora
+          </Button>
+        </div>
+        <div className="rounded-lg border p-3 text-xs">
+          <p>
+            En fila: {cfg.cola.pendientes} · con error: {cfg.cola.errores} · vencidas: {cfg.cola.vencidas}
+          </p>
+          {!cfg.vigilante_en_este_proceso && <p className="text-warning-foreground">El vigilante no corre en este servidor (falta DEVELLAB_ENVIO=1).</p>}
+          {!cfg.customer_configurado && <p className="text-danger">Falta DEVELLAB_CUSTOMER_ID en el servidor: las citas quedarán con error.</p>}
+          {cfg.sucursales_sin_branch > 0 && <p className="text-danger">{cfg.sucursales_sin_branch} sucursal(es) sin id de Devellab.</p>}
+        </div>
+        <div>
+          <p className="field-label">Id de sucursal en Devellab</p>
+          <ul className="divide-y rounded-lg border">
+            {sucursales.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                <span>{s.nombre}</span>
+                <span className="flex items-center gap-2">
+                  <Input
+                    inputMode="numeric"
+                    className="h-8 w-20"
+                    value={branches[s.id] ?? ""}
+                    onChange={(e) => setBranches({ ...branches, [s.id]: e.target.value.replace(/\D/g, "") })}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={guardarBranch.isPending || (branches[s.id] ?? "") === (s.devellab_branch_id == null ? "" : String(s.devellab_branch_id))}
+                    onClick={() => guardarBranch.mutate({ id: s.id, v: branches[s.id] ?? "" })}
+                  >
+                    Guardar
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </>
