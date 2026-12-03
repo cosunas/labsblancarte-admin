@@ -1,7 +1,7 @@
 // Barra superior igual a la de los paneles de Asset y Atenea: logo, pestañas subrayadas, buscador Ctrl K y sesión.
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { CalendarDays, FlaskConical, LogOut, MessagesSquare, Search, Users } from "lucide-react";
+import { CalendarDays, CreditCard, FlaskConical, LogOut, MessagesSquare, Search, Users } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui/button";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -11,6 +11,7 @@ export const NAVIGATION = [
   { to: "/calendario", label: "Calendario", icon: CalendarDays },
   { to: "/pacientes", label: "Pacientes", icon: Users },
   { to: "/servicios", label: "Servicios", icon: FlaskConical },
+  { to: "/pagos", label: "Pagos", icon: CreditCard },
 ] as const;
 
 const claseTab =

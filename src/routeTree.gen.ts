@@ -14,6 +14,7 @@ import { Route as CalendarioRouteImport } from './routes/calendario'
 import { Route as ConversacionesRouteImport } from './routes/conversaciones'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PacientesRouteImport } from './routes/pacientes'
+import { Route as PagosRouteImport } from './routes/pagos'
 import { Route as ServiciosRouteImport } from './routes/servicios'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,11 @@ const PacientesRoute = PacientesRouteImport.update({
   path: '/pacientes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PagosRoute = PagosRouteImport.update({
+  id: '/pagos',
+  path: '/pagos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ServiciosRoute = ServiciosRouteImport.update({
   id: '/servicios',
   path: '/servicios',
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/conversaciones': typeof ConversacionesRoute
   '/login': typeof LoginRoute
   '/pacientes': typeof PacientesRoute
+  '/pagos': typeof PagosRoute
   '/servicios': typeof ServiciosRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/conversaciones': typeof ConversacionesRoute
   '/login': typeof LoginRoute
   '/pacientes': typeof PacientesRoute
+  '/pagos': typeof PagosRoute
   '/servicios': typeof ServiciosRoute
 }
 export interface FileRoutesById {
@@ -70,6 +78,7 @@ export interface FileRoutesById {
   '/conversaciones': typeof ConversacionesRoute
   '/login': typeof LoginRoute
   '/pacientes': typeof PacientesRoute
+  '/pagos': typeof PagosRoute
   '/servicios': typeof ServiciosRoute
 }
 export interface FileRouteTypes {
@@ -80,6 +89,7 @@ export interface FileRouteTypes {
     | '/conversaciones'
     | '/login'
     | '/pacientes'
+    | '/pagos'
     | '/servicios'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -88,6 +98,7 @@ export interface FileRouteTypes {
     | '/conversaciones'
     | '/login'
     | '/pacientes'
+    | '/pagos'
     | '/servicios'
   id:
     | '__root__'
@@ -96,6 +107,7 @@ export interface FileRouteTypes {
     | '/conversaciones'
     | '/login'
     | '/pacientes'
+    | '/pagos'
     | '/servicios'
   fileRoutesById: FileRoutesById
 }
@@ -105,6 +117,7 @@ export interface RootRouteChildren {
   ConversacionesRoute: typeof ConversacionesRoute
   LoginRoute: typeof LoginRoute
   PacientesRoute: typeof PacientesRoute
+  PagosRoute: typeof PagosRoute
   ServiciosRoute: typeof ServiciosRoute
 }
 
@@ -145,6 +158,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PacientesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pagos': {
+      id: '/pagos'
+      path: '/pagos'
+      fullPath: '/pagos'
+      preLoaderRoute: typeof PagosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/servicios': {
       id: '/servicios'
       path: '/servicios'
@@ -161,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConversacionesRoute: ConversacionesRoute,
   LoginRoute: LoginRoute,
   PacientesRoute: PacientesRoute,
+  PagosRoute: PagosRoute,
   ServiciosRoute: ServiciosRoute,
 }
 export const routeTree = rootRouteImport

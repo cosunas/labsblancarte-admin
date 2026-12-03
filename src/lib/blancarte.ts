@@ -67,6 +67,9 @@ export type EstadoCita = "pendiente" | "confirmada" | "cancelada" | "atendida" |
 /** Envío de la cita a Devellab (se manda el día de la cita, ver blancarte-api/lib/devellab-ordenes.js). */
 export type EstadoDevellab = "no_aplica" | "pendiente" | "enviando" | "enviada" | "error" | "vencida";
 
+/** Pago en línea de la cita con Mercado Pago (opcional; ver blancarte-api/lib/pagos.js). */
+export type EstadoPago = "sin_pago" | "en_proceso" | "pagado" | "rechazado" | "cancelado" | "reembolsado" | "contracargo";
+
 export type Cita = {
   folio: string;
   estado: EstadoCita;
@@ -96,6 +99,13 @@ export type Cita = {
   devellab_patient_id: number | null;
   devellab_order_id: number | null;
   devellab_enviada_at: string | null;
+  pago_estado: EstadoPago;
+  pago_monto_mxn: number | string | null;
+  mp_payment_id: number | null;
+  mp_status_detail: string | null;
+  metodo_pago: string | null;
+  ticket_url: string | null;
+  pagado_at: string | null;
   estudios: { servicio_id: string; nombre: string; opcion: string | null; precio: number | null }[];
 };
 
@@ -220,6 +230,20 @@ export const configuracionApi = {
   actualizar: (d: Partial<{ devellab_hora_envio: string; devellab_envio_activo: boolean }>) => api.patch("/configuracion", d),
 };
 
+export type EstadoMP = {
+  configurado: boolean;
+  modoPrueba: boolean;
+  webhook: boolean;
+  cuenta: { mp_user_id: number; public_key: string; live_mode: boolean; estado: "activa" | "revocada"; conectada_at: string; updated_at: string } | null;
+};
+
+export const mpApi = {
+  estado: () => api.get<EstadoMP>("/mp/estado").then((r) => r.data),
+  conectar: (d: { accessToken: string; publicKey: string; produccion?: boolean }) =>
+    api.post<{ ok: true; mpUserId: number; email: string | null; liveMode: boolean }>("/mp/credenciales", d).then((r) => r.data),
+  desconectar: () => api.post("/mp/desconectar"),
+};
+
 export const pacientesApi = {
   lista: (q?: string) => api.get<{ pacientes: PacienteFila[] }>("/pacientes", { params: limpio({ q }) }).then((r) => r.data.pacientes),
   detalle: (id: number) => api.get<PacienteDetalle>(`/pacientes/${id}`).then((r) => r.data),
@@ -253,6 +277,16 @@ export const ESTADOS_DEVELLAB: Record<EstadoDevellab, { label: string; clase: st
   enviada: { label: "En Devellab", clase: "bg-success-soft text-success" },
   error: { label: "Error al enviar", clase: "bg-danger-soft text-danger" },
   vencida: { label: "No se envió (pasó el día)", clase: "bg-danger-soft text-danger" },
+};
+
+export const ESTADOS_PAGO: Record<EstadoPago, { label: string; clase: string }> = {
+  sin_pago: { label: "Sin pago en línea (paga en sucursal)", clase: "bg-muted text-muted-foreground" },
+  en_proceso: { label: "Pago en proceso", clase: "bg-warning-soft text-warning-foreground" },
+  pagado: { label: "Pagada en línea", clase: "bg-success-soft text-success" },
+  rechazado: { label: "Pago rechazado", clase: "bg-danger-soft text-danger" },
+  cancelado: { label: "Pago cancelado / vencido", clase: "bg-muted text-muted-foreground" },
+  reembolsado: { label: "Reembolsada", clase: "bg-info-soft text-info" },
+  contracargo: { label: "Contracargo", clase: "bg-danger-soft text-danger" },
 };
 
 export const money = (n: number | null | undefined) =>

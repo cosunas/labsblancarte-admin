@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import {
   ESTADOS_CITA,
   ESTADOS_DEVELLAB,
+  ESTADOS_PAGO,
   citasApi,
   configuracionApi,
   money,
@@ -228,6 +229,7 @@ function DetalleCita({ cita }: { cita: Cita }) {
 
   const total = cita.estudios.reduce((s, e) => s + (e.precio ?? 0), 0);
   const dev = ESTADOS_DEVELLAB[cita.devellab_estado];
+  const pago = ESTADOS_PAGO[cita.pago_estado ?? "sin_pago"];
   const esHoy = cita.fecha === hoyMexicali();
   const puedeEnviarYa = cita.estado === "confirmada" && esHoy && ["pendiente", "error", "enviando"].includes(cita.devellab_estado);
 
@@ -268,6 +270,27 @@ function DetalleCita({ cita }: { cita: Cita }) {
             </ul>
           ) : (
             <p className="text-muted-foreground">Trae orden médica; los estudios se definen en sucursal.</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5 rounded-lg border p-3">
+          <p className="field-label">Pago</p>
+          <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${pago.clase}`}>{pago.label}</span>
+          {cita.pago_monto_mxn != null && cita.pago_estado !== "sin_pago" && (
+            <p>
+              {money(Number(cita.pago_monto_mxn))}
+              {cita.metodo_pago ? ` · ${cita.metodo_pago}` : ""}
+            </p>
+          )}
+          {cita.pagado_at && <p className="text-xs text-muted-foreground">Pagada {formatDateTime(cita.pagado_at)}</p>}
+          {cita.mp_payment_id && <p className="text-xs text-muted-foreground">Pago Mercado Pago {cita.mp_payment_id}{cita.mp_status_detail ? ` (${cita.mp_status_detail})` : ""}</p>}
+          {cita.ticket_url && cita.pago_estado === "en_proceso" && (
+            <a href={cita.ticket_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
+              Ver ficha OXXO / SPEI
+            </a>
+          )}
+          {cita.pago_estado === "pagado" && cita.estado === "cancelada" && (
+            <p className="text-xs text-danger">Cita cancelada con pago en línea: reembolsa desde el panel de Mercado Pago.</p>
           )}
         </div>
 
