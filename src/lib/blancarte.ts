@@ -85,6 +85,10 @@ export type Cita = {
   empresa: string | null;
   fecha_nacimiento: string | null;
   tiene_orden_medica: number;
+  /** Orden médica subida por el chat (ordenesApi). */
+  orden_medica_id: string | null;
+  /** Estudios de la orden que el paciente confirmó y no están en el catálogo en línea: el laboratorio confirma precio. */
+  estudios_por_confirmar: string[] | null;
   notas: string | null;
   canal: string;
   cotizacion_folio: string | null;
@@ -214,6 +218,41 @@ export const citasApi = {
     api
       .post<{ ok: boolean; devellab_estado: EstadoDevellab; devellab_order_id: number | null; devellab_error: string | null }>(`/citas/${encodeURIComponent(folio)}/devellab`)
       .then((r) => r.data),
+};
+
+export type EstudioLeido = {
+  n: number;
+  texto: string;
+  lectura: string | null;
+  subopcion: string | null;
+  confianza: "alta" | "media" | "baja";
+  estado: "coincide" | "ambiguo" | "no_encontrado";
+  servicio?: { id: string; nombre: string; precio_mxn: number | null };
+  candidatos?: { id: string; nombre: string }[];
+  nombre_sugerido?: string;
+};
+
+export type OrdenMedica = {
+  id: string;
+  estado: "leida" | "ilegible" | "confirmada" | "vencida" | "error";
+  cita_folio: string | null;
+  conversacion_id: string | null;
+  mime: string;
+  archivo_disponible: boolean;
+  borrar_en: string;
+  created_at: string;
+  extraccion: { legible: boolean; completa: boolean; medico: string | null; fecha: string | null; indicaciones: string[]; dudas: string[] } | null;
+  coincidencias: EstudioLeido[] | null;
+  confirmado: { estudios: { id: string; nombre: string; opcion: string | null }[]; por_confirmar: string[]; quitados: string[]; confirmado_en: string } | null;
+  modelo: string | null;
+  costo_usd: number;
+};
+
+/** Órdenes médicas que suben los pacientes por el chat (blancarte-api/lib/orden-medica.js). */
+export const ordenesApi = {
+  detalle: (id: string) => api.get<{ orden: OrdenMedica }>(`/ordenes/${encodeURIComponent(id)}`).then((r) => r.data.orden),
+  /** El archivo va con el Bearer del panel: se pide como blob y se muestra con un object URL. */
+  archivo: (id: string) => api.get<Blob>(`/ordenes/${encodeURIComponent(id)}/archivo`, { responseType: "blob" }).then((r) => r.data),
 };
 
 export type ConfigDevellab = {

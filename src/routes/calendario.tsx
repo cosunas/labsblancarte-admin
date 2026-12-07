@@ -15,6 +15,7 @@ import {
   citasApi,
   configuracionApi,
   money,
+  ordenesApi,
   sucursalesApi,
   type Cita,
   type CitaCambios,
@@ -182,6 +183,78 @@ function Calendario() {
 
 type DatosPaciente = { paciente_nombre: string; paciente_apellidos: string; paciente_sexo: "" | "M" | "F"; fecha_nacimiento: string };
 
+// Orden médica que el paciente subió por el chat: la foto original junto a lo que se leyó y lo que confirmó,
+// para revisarla en sucursal (una lectura puede omitir un estudio). La foto se borra a los 90 días.
+function OrdenMedicaCita({ id }: { id: string }) {
+  const { data: orden, isLoading } = useQuery({ queryKey: ["orden", id], queryFn: () => ordenesApi.detalle(id) });
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!orden?.archivo_disponible) return;
+    let vivo = true;
+    let creada: string | null = null;
+    ordenesApi
+      .archivo(id)
+      .then((b) => {
+        if (!vivo) return;
+        creada = URL.createObjectURL(b);
+        setUrl(creada);
+      })
+      .catch(() => {});
+    return () => {
+      vivo = false;
+      if (creada) URL.revokeObjectURL(creada);
+    };
+  }, [id, orden?.archivo_disponible]);
+
+  if (isLoading || !orden) return null;
+  const leidos = orden.coincidencias ?? [];
+  return (
+    <div className="space-y-2 rounded-lg border p-3">
+      <p className="field-label">Orden médica (subida por chat)</p>
+      {url ? (
+        orden.mime === "application/pdf" ? (
+          <a href={url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+            Abrir PDF de la orden
+          </a>
+        ) : (
+          <a href={url} target="_blank" rel="noopener noreferrer" title="Abrir en grande">
+            <img src={url} alt="Orden médica del paciente" className="max-h-72 w-full rounded border object-contain" />
+          </a>
+        )
+      ) : (
+        <p className="text-xs text-muted-foreground">{orden.archivo_disponible ? "Cargando foto…" : "La foto ya se borró (90 días)."}</p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Revisa la foto contra la lista: la lectura automática puede omitir un estudio.
+      </p>
+      {leidos.length > 0 && (
+        <div>
+          <p className="text-xs font-medium">Lo que se leyó</p>
+          <ul className="text-xs">
+            {leidos.map((e) => (
+              <li key={e.n}>
+                {e.n}. {e.texto}
+                {e.subopcion ? ` (${e.subopcion})` : ""} → {e.servicio?.nombre ?? e.nombre_sugerido ?? e.candidatos?.map((c) => c.nombre).join(" / ") ?? "—"}
+                {e.confianza === "baja" ? " · lectura dudosa" : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {orden.confirmado?.quitados?.length ? (
+        <p className="text-xs">
+          <span className="font-medium">El paciente quitó:</span> {orden.confirmado.quitados.join(", ")}
+        </p>
+      ) : null}
+      {orden.extraccion?.indicaciones?.length ? (
+        <p className="text-xs">
+          <span className="font-medium">Indicaciones de la orden:</span> {orden.extraccion.indicaciones.join("; ")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function DetalleCita({ cita }: { cita: Cita }) {
   const qc = useQueryClient();
   const [notas, setNotas] = useState(cita.notas ?? "");
@@ -246,7 +319,7 @@ function DetalleCita({ cita }: { cita: Cita }) {
           <Dato label="Sucursal">{cita.sucursal}</Dato>
           <Dato label="Teléfono">{cita.telefono}</Dato>
           <Dato label="Correo">{cita.email || "—"}</Dato>
-          <Dato label="Orden médica">{cita.tiene_orden_medica ? "Sí" : "No"}</Dato>
+          <Dato label="Orden médica">{cita.orden_medica_id ? "Subida por chat" : cita.tiene_orden_medica ? "Sí" : "No"}</Dato>
           <Dato label="Canal">{cita.canal}</Dato>
           <Dato label="Agendada">{formatDateTime(cita.created_at)}</Dato>
         </div>
@@ -269,9 +342,20 @@ function DetalleCita({ cita }: { cita: Cita }) {
               </li>
             </ul>
           ) : (
-            <p className="text-muted-foreground">Trae orden médica; los estudios se definen en sucursal.</p>
+            !cita.estudios_por_confirmar?.length && <p className="text-muted-foreground">Trae orden médica; los estudios se definen en sucursal.</p>
+          )}
+          {!!cita.estudios_por_confirmar?.length && (
+            <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 dark:border-amber-800 dark:bg-amber-950/40">
+              <p className="text-xs font-medium">De su orden médica, no están en el catálogo en línea (confirmar precio en sucursal):</p>
+              <ul className="mt-1 list-disc pl-5">
+                {cita.estudios_por_confirmar.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
+        {cita.orden_medica_id && <OrdenMedicaCita id={cita.orden_medica_id} />}
 
         <div className="space-y-1.5 rounded-lg border p-3">
           <p className="field-label">Pago</p>
