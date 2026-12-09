@@ -294,14 +294,26 @@ export const configuracionApi = {
 
 export type EstadoMP = {
   configurado: boolean;
+  /** MP_CLIENT_ID, MP_CLIENT_SECRET y MP_REDIRECT_URI listos: se puede conectar con el botón (OAuth). */
+  oauth: boolean;
   modoPrueba: boolean;
   webhook: boolean;
-  cuenta: { mp_user_id: number; public_key: string; live_mode: boolean; estado: "activa" | "revocada"; conectada_at: string; updated_at: string } | null;
+  cuenta: {
+    mp_user_id: number;
+    public_key: string;
+    expira_at: string | null;
+    live_mode: boolean;
+    estado: "activa" | "revocada";
+    conectada_at: string;
+    updated_at: string;
+  } | null;
 };
 
 export const mpApi = {
   estado: () => api.get<EstadoMP>("/mp/estado").then((r) => r.data),
-  conectar: (d: { accessToken: string; publicKey: string; produccion?: boolean }) =>
+  /** URL de autorización de Mercado Pago (state + PKCE ya guardados); el navegador navega a ella. */
+  conectarOAuth: (produccion?: boolean) => api.post<{ url: string }>("/mp/conectar", produccion ? { produccion } : {}).then((r) => r.data),
+  credenciales: (d: { accessToken: string; publicKey: string; produccion?: boolean }) =>
     api.post<{ ok: true; mpUserId: number; email: string | null; liveMode: boolean }>("/mp/credenciales", d).then((r) => r.data),
   desconectar: () => api.post("/mp/desconectar"),
 };
