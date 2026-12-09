@@ -295,6 +295,15 @@ function DetalleCita({ cita }: { cita: Cita }) {
     onError: (err) => toast.error(errorDe(err)),
   });
 
+  const pagoDev = useMutation({
+    mutationFn: (accion: "reintentar" | "aplicado" | "resuelto") => citasApi.pagoDevellab(cita.folio, accion),
+    onSuccess: (r) => {
+      toast.success(r.devellab_pago_estado === "pendiente" ? "Se aplicará el pago en la siguiente pasada" : "Listo");
+      qc.invalidateQueries({ queryKey: ["citas"] });
+    },
+    onError: (err) => toast.error(errorDe(err)),
+  });
+
   const cambiarEstado = (e: EstadoCita) => {
     // Reconfirmar manda también los datos del paciente (Devellab los exige).
     guardar.mutate(e === "confirmada" ? { estado: e, ...pacienteCambios() } : { estado: e });
@@ -376,6 +385,20 @@ function DetalleCita({ cita }: { cita: Cita }) {
           {cita.pago_estado === "pagado" && cita.estado === "cancelada" && (
             <p className="text-xs text-danger">Cita cancelada con pago en línea: reembolsa desde el panel de Mercado Pago.</p>
           )}
+          {cita.pagador_email && (
+            <div className="border-t pt-1.5 text-xs">
+              <p className="text-muted-foreground">Pagó (titular de la tarjeta)</p>
+              <p className="font-medium">
+                {cita.pagador_nombre} {cita.pagador_apellidos}
+              </p>
+              <p>
+                {cita.pagador_email} · {cita.pagador_telefono}
+              </p>
+              <p className="text-muted-foreground">
+                {cita.pagador_calle} {cita.pagador_numero}, {cita.pagador_colonia}, CP {cita.pagador_cp}, {cita.pagador_ciudad}, {cita.pagador_estado}
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="space-y-2 rounded-lg border p-3">
@@ -440,6 +463,39 @@ function DetalleCita({ cita }: { cita: Cita }) {
           {cita.devellab_order_id && <p>Orden Devellab: {cita.devellab_order_id}</p>}
           {cita.devellab_enviada_at && <p className="text-xs text-muted-foreground">Enviada {formatDateTime(cita.devellab_enviada_at)}</p>}
           {cita.devellab_error && cita.devellab_estado !== "enviada" && <p className="text-xs text-danger">{cita.devellab_error}</p>}
+          {cita.pago_estado === "pagado" && cita.devellab_estado !== "enviada" && (
+            <p className="text-xs text-muted-foreground">Pagada en línea: el pago se aplica a la orden en cuanto se cree en Devellab.</p>
+          )}
+          {cita.devellab_pago_estado === "aplicado" && (
+            <p className="text-xs text-success">
+              Pago aplicado en Devellab{cita.devellab_payment_id ? ` (pago ${cita.devellab_payment_id})` : ""}
+              {cita.devellab_pago_at ? ` · ${formatDateTime(cita.devellab_pago_at)}` : ""}
+            </p>
+          )}
+          {cita.devellab_pago_estado === "pendiente" && <p className="text-xs text-muted-foreground">Pago por aplicar en Devellab (siguiente pasada).</p>}
+          {cita.devellab_pago_estado === "cancelado" && <p className="text-xs text-muted-foreground">Pago resuelto a mano en Devellab.</p>}
+          {cita.devellab_pago_estado === "revisar" && (
+            <div className="space-y-2 rounded-md bg-danger-soft p-2">
+              <p className="text-xs text-danger">Pago por revisar en Devellab: {cita.devellab_pago_error}</p>
+              <div className="flex flex-wrap gap-2">
+                {cita.pago_estado === "pagado" && (
+                  <>
+                    <Button size="sm" variant="outline" disabled={pagoDev.isPending} onClick={() => pagoDev.mutate("reintentar")}>
+                      Reintentar pago
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={pagoDev.isPending} onClick={() => pagoDev.mutate("aplicado")}>
+                      Ya está pagada allá
+                    </Button>
+                  </>
+                )}
+                {cita.pago_estado !== "pagado" && (
+                  <Button size="sm" variant="outline" disabled={pagoDev.isPending} onClick={() => pagoDev.mutate("resuelto")}>
+                    Ya lo cancelé allá
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
           {puedeEnviarYa && (
             <Button size="sm" variant="outline" disabled={enviar.isPending} onClick={() => enviar.mutate()}>
               {cita.devellab_estado === "pendiente" ? "Enviar ahora" : "Reintentar"}
@@ -532,6 +588,7 @@ function ConfigEnvio() {
           {!cfg.vigilante_en_este_proceso && <p className="text-warning-foreground">El vigilante no corre en este servidor (falta DEVELLAB_ENVIO=1).</p>}
           {!cfg.customer_configurado && <p className="text-danger">Falta DEVELLAB_CUSTOMER_ID en el servidor: las citas quedarán con error.</p>}
           {cfg.sucursales_sin_branch > 0 && <p className="text-danger">{cfg.sucursales_sin_branch} sucursal(es) sin id de Devellab.</p>}
+          {!cfg.metodo_pago_configurado && <p className="text-warning-foreground">Falta DEVELLAB_METODO_PAGO: los pagos en línea no se aplicarán a las órdenes de Devellab.</p>}
         </div>
         <div>
           <p className="field-label">Id de sucursal en Devellab</p>

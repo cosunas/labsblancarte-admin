@@ -66,6 +66,7 @@ export type EstadoCita = "pendiente" | "confirmada" | "cancelada" | "atendida" |
 
 /** Envío de la cita a Devellab (se manda el día de la cita, ver blancarte-api/lib/devellab-ordenes.js). */
 export type EstadoDevellab = "no_aplica" | "pendiente" | "enviando" | "enviada" | "error" | "vencida";
+export type EstadoPagoDevellab = "pendiente" | "aplicado" | "revisar" | "cancelado";
 
 /** Pago en línea de la cita con Mercado Pago (opcional; ver blancarte-api/lib/pagos.js). */
 export type EstadoPago = "sin_pago" | "en_proceso" | "pagado" | "rechazado" | "cancelado" | "reembolsado" | "contracargo";
@@ -103,6 +104,11 @@ export type Cita = {
   devellab_patient_id: number | null;
   devellab_order_id: number | null;
   devellab_enviada_at: string | null;
+  /** Pago en línea aplicado a la orden de Devellab (ApplyPayment); null = aún no aplica. */
+  devellab_pago_estado: EstadoPagoDevellab | null;
+  devellab_payment_id: number | null;
+  devellab_pago_at: string | null;
+  devellab_pago_error: string | null;
   pago_estado: EstadoPago;
   pago_monto_mxn: number | string | null;
   mp_payment_id: number | null;
@@ -110,6 +116,17 @@ export type Cita = {
   metodo_pago: string | null;
   ticket_url: string | null;
   pagado_at: string | null;
+  // Quien pagó en línea (titular de la tarjeta), capturado en /es/pagar. Para validar con el cliente o su banco.
+  pagador_nombre: string | null;
+  pagador_apellidos: string | null;
+  pagador_email: string | null;
+  pagador_telefono: string | null;
+  pagador_cp: string | null;
+  pagador_calle: string | null;
+  pagador_numero: string | null;
+  pagador_colonia: string | null;
+  pagador_ciudad: string | null;
+  pagador_estado: string | null;
   estudios: { servicio_id: string; nombre: string; opcion: string | null; precio: number | null }[];
 };
 
@@ -218,6 +235,11 @@ export const citasApi = {
     api
       .post<{ ok: boolean; devellab_estado: EstadoDevellab; devellab_order_id: number | null; devellab_error: string | null }>(`/citas/${encodeURIComponent(folio)}/devellab`)
       .then((r) => r.data),
+  /** Pago por revisar en Devellab: reintentar ApplyPayment, o marcarlo como ya registrado / resuelto allá. */
+  pagoDevellab: (folio: string, accion: "reintentar" | "aplicado" | "resuelto") =>
+    api
+      .post<{ ok: true; devellab_pago_estado: EstadoPagoDevellab | null; devellab_payment_id: number | null; devellab_pago_error: string | null }>(`/citas/${encodeURIComponent(folio)}/devellab-pago`, { accion })
+      .then((r) => r.data),
 };
 
 export type EstudioLeido = {
@@ -261,6 +283,7 @@ export type ConfigDevellab = {
   vigilante_en_este_proceso: boolean;
   customer_configurado: boolean;
   sucursales_sin_branch: number;
+  metodo_pago_configurado: boolean;
   cola: { pendientes: number; errores: number; vencidas: number };
 };
 
