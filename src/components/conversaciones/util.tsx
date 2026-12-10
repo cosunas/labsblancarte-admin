@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CalendarCheck, FileImage } from "lucide-react";
 import { Pill } from "@/components/ui-kit";
 import { formatDateTime } from "@/lib/utils";
 
@@ -66,5 +67,25 @@ export function VentanaPill({ ventana }: { ventana: Ventana | null }) {
     <span title={`La ventana de 24 h de WhatsApp cierra ${formatDateTime(ventana.cierra)}`}>
       <Pill tono={ventana.restanteMs < POR_CERRAR_MS ? "warning" : "success"}>Ventana · {textoRestante(ventana.restanteMs)}</Pill>
     </span>
+  );
+}
+
+/** Etiquetas de la conversación: agendó cita y/o mandó foto de orden médica. */
+export function EtiquetasPills({ c }: { c: { agendo?: boolean; orden_medica?: boolean } }) {
+  return (
+    <>
+      {c.agendo && (
+        <Pill tono="success">
+          <CalendarCheck className="h-3 w-3" />
+          Agendó
+        </Pill>
+      )}
+      {c.orden_medica && (
+        <Pill tono="primary">
+          <FileImage className="h-3 w-3" />
+          Orden médica
+        </Pill>
+      )}
+    </>
   );
 }

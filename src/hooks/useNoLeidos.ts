@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { conversacionesApi } from "@/lib/blancarte";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { conversacionesApi, type ConversacionFila, type NoLeidas } from "@/lib/blancarte";
 import { usePanelEventos } from "@/hooks/usePanelEventos";
 import { sonar, sonidoActivo, suscribirSonido, viendo } from "@/lib/aviso";
 
@@ -13,7 +13,27 @@ export const useNoLeidas = () =>
     placeholderData: (prev) => prev,
   });
 
-export const useSonido = () => useSyncExternalStore(suscribirSonido, sonidoActivo);
+/**
+ * Al leer una conversación: sus no leídos a 0 en las listas en caché y se
+ * restan de los totales, sin esperar al servidor (luego se confirma con la
+ * consulta). Si la lista no está en caché, el total se refresca del servidor.
+ */
+export function quitarNoLeidos(qc: QueryClient, id: string) {
+  let n = 0;
+  for (const [, lista] of qc.getQueriesData<ConversacionFila[]>({ queryKey: ["conversaciones"] })) {
+    const fila = lista?.find((c) => c.unique_id === id);
+    if (fila?.no_leidos) n = Math.max(n, fila.no_leidos);
+  }
+  qc.setQueriesData<ConversacionFila[]>({ queryKey: ["conversaciones"] }, (lista) =>
+    lista?.map((c) => (c.unique_id === id && c.no_leidos ? { ...c, no_leidos: 0 } : c)),
+  );
+  if (n > 0)
+    qc.setQueryData<NoLeidas>(["no-leidas"], (t) =>
+      t ? { conversaciones: Math.max(0, t.conversaciones - 1), mensajes: Math.max(0, t.mensajes - n) } : t,
+    );
+}
+
+export const useSonido =() => useSyncExternalStore(suscribirSonido, sonidoActivo);
 
 const TIPOS = new Set(["mensaje", "nueva", "leido", "borrada"]);
 const PARPADEO_MS = 1500;
@@ -48,12 +68,19 @@ export function useAvisosNoLeidos() {
   );
   useEffect(() => () => clearTimeout(espera.current), []);
 
-  // Al volver a la pestaña se deja de parpadear.
+  // Se deja de parpadear al volver a la pestaña o a la ventana, o si ya no queda nada sin leer.
   useEffect(() => {
-    const alCambiar = () => document.visibilityState === "visible" && setParpadeo(false);
-    document.addEventListener("visibilitychange", alCambiar);
-    return () => document.removeEventListener("visibilitychange", alCambiar);
+    const alVolver = () => document.visibilityState === "visible" && setParpadeo(false);
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("focus", alVolver);
+    return () => {
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("focus", alVolver);
+    };
   }, []);
+  useEffect(() => {
+    if (total === 0) setParpadeo(false);
+  }, [total]);
 
   // Título: "(N) Blancarte · Admin"; en segundo plano alterna con "💬 Nuevo mensaje".
   const base = useRef(document.title.replace(/^\(\d+\)\s*/, ""));
@@ -85,27 +112,29 @@ export function useAvisosNoLeidos() {
 let original: string | null = null;
 let conPunto: string | null = null;
 
-function enlace(): HTMLLinkElement {
-  let l = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
-  if (!l) {
-    l = document.createElement("link");
-    l.rel = "icon";
-    l.href = "/favicon.ico";
-    document.head.appendChild(l);
-  }
-  return l;
+let quierePunto = false;
+
+/** Cambia el ícono reemplazando el <link> (Chrome no siempre repinta si solo cambia el href). */
+function cambiarIcono(href: string) {
+  const viejos = document.querySelectorAll<HTMLLinkElement>("link[rel~='icon']");
+  original ??= viejos[0]?.href ?? "/favicon.ico";
+  if (viejos.length === 1 && viejos[0].href === new URL(href, location.href).href) return;
+  viejos.forEach((l) => l.remove());
+  const l = document.createElement("link");
+  l.rel = "icon";
+  l.href = href;
+  document.head.appendChild(l);
 }
 
 function ponerFavicon(punto: boolean) {
-  const l = enlace();
-  original ??= l.href;
-  l.dataset.punto = punto ? "1" : "0";
+  quierePunto = punto;
+  original ??= document.querySelector<HTMLLinkElement>("link[rel~='icon']")?.href ?? "/favicon.ico";
   if (!punto) {
-    l.href = original;
+    cambiarIcono(original);
     return;
   }
   if (conPunto) {
-    l.href = conPunto;
+    cambiarIcono(conPunto);
     return;
   }
   const img = new Image();
@@ -125,7 +154,7 @@ function ponerFavicon(punto: boolean) {
     g.stroke();
     conPunto = canvas.toDataURL("image/png");
     // Puede que ya no haya no leídos cuando cargó la imagen.
-    if (l.dataset.punto === "1") l.href = conPunto;
+    if (quierePunto) cambiarIcono(conPunto);
   };
   img.src = original;
 }

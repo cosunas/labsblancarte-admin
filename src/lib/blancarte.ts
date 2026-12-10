@@ -179,7 +179,10 @@ export type ConversacionFila = {
   ultimo_cliente_at: string | null;
   /** Mensajes del paciente sin leer (marca compartida por el equipo). */
   no_leidos: number;
-};
+} & Etiquetas;
+
+/** Etiquetas de la conversación: agendó una cita (no cancelada) y/o mandó foto de orden médica. */
+export type Etiquetas = { agendo: boolean; orden_medica: boolean };
 
 export type NoLeidas = { conversaciones: number; mensajes: number };
 
@@ -211,7 +214,7 @@ export type Mensaje = {
 };
 
 export type ConversacionDetalle = {
-  conversacion: { unique_id: string; visitor_id: string; canal: Canal; idioma: string; cerrada: number; costo_usd: number; created_at: string; updated_at: string; paciente_id: number | null; nombre: string | null; telefono: string | null; email: string | null; ultimo_cliente_at: string | null };
+  conversacion: { unique_id: string; visitor_id: string; canal: Canal; idioma: string; cerrada: number; costo_usd: number; created_at: string; updated_at: string; paciente_id: number | null; nombre: string | null; telefono: string | null; email: string | null; ultimo_cliente_at: string | null } & Etiquetas;
   control: Control;
   mensajes: Mensaje[];
 };

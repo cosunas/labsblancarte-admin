@@ -10,7 +10,7 @@ import { cn, formatDateTime, formatRelative } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { BorrarConConfirmacion, ErrorState, PageHeader, Pill } from "@/components/ui-kit";
-import { sinMarcas, tituloConversacion, useAhora, ventanaWhatsApp, VentanaPill } from "@/components/conversaciones/util";
+import { EtiquetasPills, sinMarcas, tituloConversacion, useAhora, ventanaWhatsApp, VentanaPill } from "@/components/conversaciones/util";
 
 type Busqueda = { canal?: Canal; q?: string; pausado?: boolean; noLeidos?: boolean; id?: string };
 
@@ -176,8 +176,14 @@ function Fila({ c, ahora, esAdmin, onBorrar }: { c: ConversacionFila; ahora: num
           {c.ultimo_role === "assistant" ? "↪ " : ""}
           {sinMarcas(c.ultimo_texto) || "—"}
         </p>
+        {(c.agendo || c.orden_medica) && (
+          <div className="mt-1.5 hidden flex-wrap items-center gap-1.5 md:flex">
+            <EtiquetasPills c={c} />
+          </div>
+        )}
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 md:hidden">
           <Pill>{c.canal === "whatsapp" ? "WhatsApp" : "Livechat"}</Pill>
+          <EtiquetasPills c={c} />
           {c.bot_pausado && <Pill tono="warning">Bot en pausa</Pill>}
           <VentanaPill ventana={ventana} />
           <span className="text-xs text-muted-foreground">{c.preguntas} mensajes</span>

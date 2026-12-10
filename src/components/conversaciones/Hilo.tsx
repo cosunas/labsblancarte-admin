@@ -12,6 +12,7 @@ import {
 import { errorDe } from "@/lib/api";
 import { usePanelEventos } from "@/hooks/usePanelEventos";
 import { ponerAbierta } from "@/lib/aviso";
+import { quitarNoLeidos } from "@/hooks/useNoLeidos";
 import { cn, formatDateTime, formatRelative, formatTime } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import {
   POR_CERRAR_MS,
   sinMarcas,
   textoRestante,
+  EtiquetasPills,
   tituloConversacion,
   useAhora,
   ventanaWhatsApp,
@@ -62,6 +64,7 @@ export function Hilo({
     clearTimeout(esperaLeida.current);
     esperaLeida.current = setTimeout(() => {
       pendiente.current = false;
+      quitarNoLeidos(qc, id); // la pestaña y la insignia se limpian sin esperar al servidor
       conversacionesApi
         .marcarLeida(id)
         .then(() => {
@@ -168,6 +171,7 @@ export function Hilo({
                 {titulo}
               </h2>
               <Pill>{c.canal === "whatsapp" ? "WhatsApp" : "Livechat"}</Pill>
+              <EtiquetasPills c={c} />
               <span
                 className={cn(
                   "h-2 w-2 shrink-0 rounded-full",
