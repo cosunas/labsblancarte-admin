@@ -515,7 +515,7 @@ function DetalleCita({ cita }: { cita: Cita }) {
             Ver paciente
           </Link>
           {cita.conversacion_id && (
-            <Link to="/conversaciones" search={{ id: cita.conversacion_id }} className="text-primary hover:underline">
+            <Link to="/conversaciones/$id" params={{ id: cita.conversacion_id }} className="text-primary hover:underline">
               Ver conversación
             </Link>
           )}

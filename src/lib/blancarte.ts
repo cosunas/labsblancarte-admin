@@ -175,7 +175,12 @@ export type ConversacionFila = {
   preguntas: number;
   ultimo_texto: string | null;
   ultimo_role: "user" | "assistant" | null;
+  /** Solo WhatsApp: último mensaje del contacto (la ventana de 24 h cierra 24 h después). */
+  ultimo_cliente_at: string | null;
 };
+
+/** Resultado de mandar por Bird un mensaje de asesor (solo conversaciones de WhatsApp). */
+export type EnvioWhatsApp = { enviado?: boolean; error?: string; nota?: string | null; errorNota?: string };
 
 export type Control = { bot_pausado: boolean; pausado_hasta: string | null; pausado_por: string | null; pausado_en: string | null };
 
@@ -191,7 +196,7 @@ export type Mensaje = {
 };
 
 export type ConversacionDetalle = {
-  conversacion: { unique_id: string; visitor_id: string; canal: Canal; idioma: string; cerrada: number; costo_usd: number; created_at: string; updated_at: string; paciente_id: number | null; nombre: string | null; telefono: string | null; email: string | null };
+  conversacion: { unique_id: string; visitor_id: string; canal: Canal; idioma: string; cerrada: number; costo_usd: number; created_at: string; updated_at: string; paciente_id: number | null; nombre: string | null; telefono: string | null; email: string | null; ultimo_cliente_at: string | null };
   control: Control;
   mensajes: Mensaje[];
 };
@@ -207,6 +212,39 @@ export const catalogoApi = {
   servicio: (id: string) => api.get<{ servicio: Servicio }>(`/servicios/${encodeURIComponent(id)}`).then((r) => r.data.servicio),
   crear: (d: ServicioCambios) => api.post("/servicios", d),
   actualizar: (id: string, d: ServicioCambios) => api.patch(`/servicios/${encodeURIComponent(id)}`, d),
+  estadoDevellab: () => api.get<EstadoCatalogoDevellab>("/devellab/catalogo").then((r) => r.data),
+  // Una llamada a Devellab + publicar + avisar al sitio: puede tardar (~30 s con la red lenta).
+  actualizarDevellab: () =>
+    api.post<ResultadoCatalogoDevellab>("/devellab/catalogo/actualizar", null, { timeout: 120_000 }).then((r) => r.data),
+};
+
+export type EstadoCatalogoDevellab = {
+  ultima: { inicio: string; fin: string | null; ok: boolean; filas: number | null; error: string | null; simulada: boolean } | null;
+  ultima_exitosa: string | null;
+  /** null = ya se puede actualizar. */
+  siguiente_permitida: string | null;
+  espera_horas: number;
+  en_curso: boolean;
+  simulada: boolean;
+};
+
+export type CambioCatalogo = { id: string; nombre: string; precio?: number | null; antes?: number | null; despues?: number | null };
+
+export type ResultadoCatalogoDevellab = {
+  ok: true;
+  simulada: boolean;
+  descarga: { estudios: number; con_precio: number; bajas: number };
+  resumen: {
+    estudios: number;
+    con_precio: number;
+    perfiles: number;
+    sin_nombre_en: number;
+    nuevos: CambioCatalogo[];
+    quitados: CambioCatalogo[];
+    cambios_precio: CambioCatalogo[];
+  };
+  sitio: { estado: "ok" | "omitido" | "error"; detalle: string };
+  estado: EstadoCatalogoDevellab;
 };
 
 export const sucursalesApi = {
@@ -329,7 +367,7 @@ export const conversacionesApi = {
   lista: (f: { canal?: string; q?: string; pausado?: string } = {}) =>
     api.get<{ conversaciones: ConversacionFila[] }>("/conversaciones", { params: limpio(f) }).then((r) => r.data.conversaciones),
   detalle: (id: string) => api.get<ConversacionDetalle>(`/conversaciones/${id}`).then((r) => r.data),
-  enviar: (id: string, texto: string) => api.post<{ mensaje: Mensaje; control: Control }>(`/conversaciones/${id}/mensajes`, { texto }).then((r) => r.data),
+  enviar: (id: string, texto: string) => api.post<{ mensaje: Mensaje; control: Control; whatsapp?: EnvioWhatsApp }>(`/conversaciones/${id}/mensajes`, { texto }).then((r) => r.data),
   borrar: (id: string) => api.delete(`/conversaciones/${id}`),
   bot: (id: string, pausado: boolean) => api.patch<{ control: Control }>(`/conversaciones/${id}`, { bot_pausado: pausado }).then((r) => r.data.control),
 };

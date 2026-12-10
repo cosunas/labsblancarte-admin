@@ -14,6 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EditorServicio } from "@/components/servicios/EditorServicio";
+import { ActualizarDevellab } from "@/components/servicios/ActualizarDevellab";
+import { useAuth } from "@/auth/AuthContext";
 
 type Busqueda = { id?: string };
 
@@ -26,6 +28,7 @@ const TODOS = "todos";
 
 function Servicios() {
   const qc = useQueryClient();
+  const { usuario } = useAuth();
   const [q, setQ] = useState("");
   const [categoria, setCategoria] = useState(TODOS);
   const [tipo, setTipo] = useState(TODOS);
@@ -67,9 +70,12 @@ function Servicios() {
         title="Servicios"
         description={`${servicios.length} estudios y perfiles. Los cambios se ven en el sitio y en el chat en menos de 2 minutos.`}
         actions={
-          <Button onClick={() => setEditando("nuevo")}>
-            <Plus className="h-4 w-4" /> Nuevo servicio
-          </Button>
+          <div className="flex items-start gap-2">
+            {usuario?.rol === "admin" && <ActualizarDevellab />}
+            <Button onClick={() => setEditando("nuevo")}>
+              <Plus className="h-4 w-4" /> Nuevo servicio
+            </Button>
+          </div>
         }
       />
       <div className="space-y-4">

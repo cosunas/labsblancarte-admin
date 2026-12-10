@@ -230,7 +230,7 @@ function DetalleCargado({ d, onBorrar }: { d: PacienteDetalle; onBorrar?: () => 
             <ul className="divide-y rounded-lg border">
               {d.conversaciones.map((c) => (
                 <li key={c.unique_id}>
-                  <Link to="/conversaciones" search={{ id: c.unique_id }} className="flex justify-between px-3 py-2 hover:bg-muted/60">
+                  <Link to="/conversaciones/$id" params={{ id: c.unique_id }} className="flex justify-between px-3 py-2 hover:bg-muted/60">
                     <span className="capitalize">
                       {c.canal} · {formatDateTime(c.updated_at)}
                     </span>

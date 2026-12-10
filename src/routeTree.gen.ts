@@ -11,11 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CalendarioRouteImport } from './routes/calendario'
-import { Route as ConversacionesRouteImport } from './routes/conversaciones'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PacientesRouteImport } from './routes/pacientes'
 import { Route as PagosRouteImport } from './routes/pagos'
 import { Route as ServiciosRouteImport } from './routes/servicios'
+import { Route as ConversacionesIndexRouteImport } from './routes/conversaciones.index'
+import { Route as ConversacionesIdRouteImport } from './routes/conversaciones.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -25,11 +26,6 @@ const IndexRoute = IndexRouteImport.update({
 const CalendarioRoute = CalendarioRouteImport.update({
   id: '/calendario',
   path: '/calendario',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ConversacionesRoute = ConversacionesRouteImport.update({
-  id: '/conversaciones',
-  path: '/conversaciones',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -52,73 +48,90 @@ const ServiciosRoute = ServiciosRouteImport.update({
   path: '/servicios',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConversacionesIndexRoute = ConversacionesIndexRouteImport.update({
+  id: '/conversaciones/',
+  path: '/conversaciones/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConversacionesIdRoute = ConversacionesIdRouteImport.update({
+  id: '/conversaciones/$id',
+  path: '/conversaciones/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/calendario': typeof CalendarioRoute
-  '/conversaciones': typeof ConversacionesRoute
   '/login': typeof LoginRoute
   '/pacientes': typeof PacientesRoute
   '/pagos': typeof PagosRoute
   '/servicios': typeof ServiciosRoute
+  '/conversaciones/$id': typeof ConversacionesIdRoute
+  '/conversaciones/': typeof ConversacionesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calendario': typeof CalendarioRoute
-  '/conversaciones': typeof ConversacionesRoute
   '/login': typeof LoginRoute
   '/pacientes': typeof PacientesRoute
   '/pagos': typeof PagosRoute
   '/servicios': typeof ServiciosRoute
+  '/conversaciones/$id': typeof ConversacionesIdRoute
+  '/conversaciones': typeof ConversacionesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/calendario': typeof CalendarioRoute
-  '/conversaciones': typeof ConversacionesRoute
   '/login': typeof LoginRoute
   '/pacientes': typeof PacientesRoute
   '/pagos': typeof PagosRoute
   '/servicios': typeof ServiciosRoute
+  '/conversaciones/$id': typeof ConversacionesIdRoute
+  '/conversaciones/': typeof ConversacionesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/calendario'
-    | '/conversaciones'
     | '/login'
     | '/pacientes'
     | '/pagos'
     | '/servicios'
+    | '/conversaciones/$id'
+    | '/conversaciones/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/calendario'
-    | '/conversaciones'
     | '/login'
     | '/pacientes'
     | '/pagos'
     | '/servicios'
+    | '/conversaciones/$id'
+    | '/conversaciones'
   id:
     | '__root__'
     | '/'
     | '/calendario'
-    | '/conversaciones'
     | '/login'
     | '/pacientes'
     | '/pagos'
     | '/servicios'
+    | '/conversaciones/$id'
+    | '/conversaciones/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CalendarioRoute: typeof CalendarioRoute
-  ConversacionesRoute: typeof ConversacionesRoute
   LoginRoute: typeof LoginRoute
   PacientesRoute: typeof PacientesRoute
   PagosRoute: typeof PagosRoute
   ServiciosRoute: typeof ServiciosRoute
+  ConversacionesIdRoute: typeof ConversacionesIdRoute
+  ConversacionesIndexRoute: typeof ConversacionesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -135,13 +148,6 @@ declare module '@tanstack/react-router' {
       path: '/calendario'
       fullPath: '/calendario'
       preLoaderRoute: typeof CalendarioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/conversaciones': {
-      id: '/conversaciones'
-      path: '/conversaciones'
-      fullPath: '/conversaciones'
-      preLoaderRoute: typeof ConversacionesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -172,17 +178,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServiciosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/conversaciones/': {
+      id: '/conversaciones/'
+      path: '/conversaciones'
+      fullPath: '/conversaciones/'
+      preLoaderRoute: typeof ConversacionesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conversaciones/$id': {
+      id: '/conversaciones/$id'
+      path: '/conversaciones/$id'
+      fullPath: '/conversaciones/$id'
+      preLoaderRoute: typeof ConversacionesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CalendarioRoute: CalendarioRoute,
-  ConversacionesRoute: ConversacionesRoute,
   LoginRoute: LoginRoute,
   PacientesRoute: PacientesRoute,
   PagosRoute: PagosRoute,
   ServiciosRoute: ServiciosRoute,
+  ConversacionesIdRoute: ConversacionesIdRoute,
+  ConversacionesIndexRoute: ConversacionesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
