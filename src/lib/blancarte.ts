@@ -177,7 +177,11 @@ export type ConversacionFila = {
   ultimo_role: "user" | "assistant" | null;
   /** Solo WhatsApp: último mensaje del contacto (la ventana de 24 h cierra 24 h después). */
   ultimo_cliente_at: string | null;
+  /** Mensajes del paciente sin leer (marca compartida por el equipo). */
+  no_leidos: number;
 };
+
+export type NoLeidas = { conversaciones: number; mensajes: number };
 
 /** Resultado de mandar por Bird un mensaje de asesor (solo conversaciones de WhatsApp). */
 export type EnvioWhatsApp = { enviado?: boolean; error?: string; nota?: string | null; errorNota?: string };
@@ -386,11 +390,13 @@ export const pacientesApi = {
 };
 
 export const conversacionesApi = {
-  lista: (f: { canal?: string; q?: string; pausado?: string } = {}) =>
+  lista: (f: { canal?: string; q?: string; pausado?: string; no_leidos?: string } = {}) =>
     api.get<{ conversaciones: ConversacionFila[] }>("/conversaciones", { params: limpio(f) }).then((r) => r.data.conversaciones),
   detalle: (id: string) => api.get<ConversacionDetalle>(`/conversaciones/${id}`).then((r) => r.data),
   enviar: (id: string, texto: string) => api.post<{ mensaje: Mensaje; control: Control; whatsapp?: EnvioWhatsApp }>(`/conversaciones/${id}/mensajes`, { texto }).then((r) => r.data),
   borrar: (id: string) => api.delete(`/conversaciones/${id}`),
+  noLeidas: () => api.get<NoLeidas>("/conversaciones/no-leidas").then((r) => r.data),
+  marcarLeida: (id: string) => api.post(`/conversaciones/${id}/leido`),
   bot: (id: string, pausado: boolean) => api.patch<{ control: Control }>(`/conversaciones/${id}`, { bot_pausado: pausado }).then((r) => r.data.control),
 };
 

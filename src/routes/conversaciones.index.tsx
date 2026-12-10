@@ -12,13 +12,14 @@ import { Switch } from "@/components/ui/switch";
 import { BorrarConConfirmacion, ErrorState, PageHeader, Pill } from "@/components/ui-kit";
 import { sinMarcas, tituloConversacion, useAhora, ventanaWhatsApp, VentanaPill } from "@/components/conversaciones/util";
 
-type Busqueda = { canal?: Canal; q?: string; pausado?: boolean; id?: string };
+type Busqueda = { canal?: Canal; q?: string; pausado?: boolean; noLeidos?: boolean; id?: string };
 
 export const Route = createFileRoute("/conversaciones/")({
   validateSearch: (s: Record<string, unknown>): Busqueda => ({
     canal: s.canal === "livechat" || s.canal === "whatsapp" ? s.canal : undefined,
     q: typeof s.q === "string" && s.q ? s.q : undefined,
     pausado: s.pausado === true || s.pausado === "1" || s.pausado === "true" ? true : undefined,
+    noLeidos: s.noLeidos === true || s.noLeidos === "1" || s.noLeidos === "true" ? true : undefined,
     // Enlaces viejos con ?id= abren la conversación en su propia página.
     id: typeof s.id === "string" ? s.id : undefined,
   }),
@@ -37,7 +38,7 @@ const CANALES: { valor?: Canal; label: string }[] = [
 const COLUMNAS = "md:grid md:grid-cols-[minmax(0,1fr)_7rem_10rem_6rem_9rem_2.5rem] md:items-center md:gap-4";
 
 function Conversaciones() {
-  const { canal, q, pausado } = Route.useSearch();
+  const { canal, q, pausado, noLeidos } = Route.useSearch();
   const navigate = useNavigate({ from: "/conversaciones/" });
   const qc = useQueryClient();
   const { usuario } = useAuth();
@@ -54,7 +55,7 @@ function Conversaciones() {
     return () => clearTimeout(t);
   }, [texto, q, navigate]);
 
-  const filtros = { canal, q, pausado: pausado ? "1" : undefined };
+  const filtros = { canal, q, pausado: pausado ? "1" : undefined, no_leidos: noLeidos ? "1" : undefined };
   const lista = useQuery({
     queryKey: ["conversaciones", filtros],
     queryFn: () => conversacionesApi.lista(filtros),
@@ -107,6 +108,10 @@ function Conversaciones() {
           <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar nombre, teléfono o texto" className="pl-9" />
         </div>
         <label className="flex items-center justify-between gap-3 text-sm text-muted-foreground md:ml-auto">
+          Solo no leídos
+          <Switch checked={!!noLeidos} onCheckedChange={(v) => navigate({ search: (s) => ({ ...s, noLeidos: v || undefined }), replace: true })} />
+        </label>
+        <label className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
           Solo con bot en pausa
           <Switch checked={!!pausado} onCheckedChange={(v) => navigate({ search: (s) => ({ ...s, pausado: v || undefined }), replace: true })} />
         </label>
@@ -141,21 +146,33 @@ function Conversaciones() {
 function Fila({ c, ahora, esAdmin, onBorrar }: { c: ConversacionFila; ahora: number; esAdmin: boolean; onBorrar: () => Promise<void> }) {
   const titulo = tituloConversacion(c);
   const ventana = c.canal === "whatsapp" ? ventanaWhatsApp(c.ultimo_cliente_at, ahora) : null;
+  const sinLeer = c.no_leidos > 0;
   return (
-    <div className={cn("group relative flex gap-2 border-b px-4 py-3 last:border-b-0 hover:bg-muted/50", COLUMNAS)}>
+    <div className={cn("group relative flex gap-2 border-b px-4 py-3 last:border-b-0 hover:bg-muted/50", sinLeer && "bg-brand-accent/5", COLUMNAS)}>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          {/* El enlace cubre toda la fila (after:inset-0); el botón de borrar queda encima. */}
-          <Link
-            to="/conversaciones/$id"
-            params={{ id: c.unique_id }}
-            className="truncate font-semibold text-brand-ink after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-          >
-            {titulo}
-          </Link>
+          <div className="flex min-w-0 items-center gap-2">
+            {sinLeer && <span className="h-2.5 w-2.5 flex-none rounded-full bg-brand-accent" aria-hidden />}
+            {/* El enlace cubre toda la fila (after:inset-0); el botón de borrar queda encima. */}
+            <Link
+              to="/conversaciones/$id"
+              params={{ id: c.unique_id }}
+              className={cn(
+                "truncate text-brand-ink after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
+                sinLeer ? "font-extrabold" : "font-semibold",
+              )}
+            >
+              {titulo}
+            </Link>
+            {sinLeer && (
+              <span className="flex-none rounded-full bg-brand-accent px-1.5 text-xs font-bold leading-5 text-white tabular-nums" title="Mensajes sin leer">
+                {c.no_leidos} sin leer
+              </span>
+            )}
+          </div>
           <span className="shrink-0 text-xs text-muted-foreground md:hidden">{formatRelative(c.updated_at)}</span>
         </div>
-        <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">
+        <p className={cn("mt-0.5 line-clamp-1 text-sm", sinLeer ? "font-medium text-foreground" : "text-muted-foreground")}>
           {c.ultimo_role === "assistant" ? "↪ " : ""}
           {sinMarcas(c.ultimo_texto) || "—"}
         </p>

@@ -1,8 +1,10 @@
 // Barra superior igual a la de los paneles de Asset y Atenea: logo, pestañas subrayadas, buscador Ctrl K y sesión.
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { CalendarDays, CreditCard, FlaskConical, LogOut, MessagesSquare, Search, Users } from "lucide-react";
+import { Bell, BellOff, CalendarDays, CreditCard, FlaskConical, LogOut, MessagesSquare, Search, Users } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { useAvisosNoLeidos, useNoLeidas, useSonido } from "@/hooks/useNoLeidos";
+import { ponerSonido } from "@/lib/aviso";
 import { Button } from "@/components/ui/button";
 import { CommandPalette } from "@/components/CommandPalette";
 
@@ -19,21 +21,42 @@ const claseTab =
 const claseTabActiva = "border-brand-accent text-foreground";
 
 function Tabs() {
+  const noLeidas = useNoLeidas().data?.conversaciones ?? 0;
   return (
     <>
       {NAVIGATION.map(({ to, label, icon: Icon }) => (
         <Link key={to} to={to} className={claseTab} activeProps={{ className: claseTabActiva }}>
           <Icon className="h-4 w-4" />
           {label}
+          {to === "/conversaciones" && noLeidas > 0 && (
+            <span
+              className="min-w-5 rounded-full bg-danger px-1.5 text-center text-xs font-bold leading-5 text-white tabular-nums"
+              aria-label={`${noLeidas} sin leer`}
+            >
+              {noLeidas > 99 ? "99+" : noLeidas}
+            </span>
+          )}
         </Link>
       ))}
     </>
   );
 }
 
+function BotonSonido() {
+  const activo = useSonido();
+  const Icono = activo ? Bell : BellOff;
+  const etiqueta = activo ? "Silenciar aviso de mensajes nuevos" : "Activar sonido de mensajes nuevos";
+  return (
+    <Button variant="ghost" size="sm" onClick={() => ponerSonido(!activo)} aria-label={etiqueta} title={etiqueta} aria-pressed={activo}>
+      <Icono className={activo ? "h-5 w-5" : "h-5 w-5 text-muted-foreground"} />
+    </Button>
+  );
+}
+
 export function AppLayout({ children }: { children: ReactNode }) {
   const { usuario, salir } = useAuth();
   const [paleta, setPaleta] = useState(false);
+  useAvisosNoLeidos();
   return (
     <div className="flex h-dvh flex-col bg-background">
       <header className="flex-none border-b border-border bg-card">
@@ -55,6 +78,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <span className="hidden sm:inline">Buscar o ir a…</span>
               <kbd className="hidden rounded border border-border px-1.5 font-mono text-[10px] sm:inline">Ctrl K</kbd>
             </button>
+            <BotonSonido />
             <span className="hidden max-w-[180px] truncate text-sm text-muted-foreground lg:inline" title={usuario?.rol}>
               {usuario?.nombre}
             </span>

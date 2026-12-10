@@ -11,6 +11,7 @@ import {
 } from "@/lib/blancarte";
 import { errorDe } from "@/lib/api";
 import { usePanelEventos } from "@/hooks/usePanelEventos";
+import { ponerAbierta } from "@/lib/aviso";
 import { cn, formatDateTime, formatRelative, formatTime } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -53,12 +54,49 @@ export function Hilo({
   const ponerControl = (c: Control) =>
     actualizar((d) => ({ ...d, control: c }));
 
+  // Leída: al abrir, con cada mensaje del paciente mientras está a la vista y, si
+  // llegó alguno con la pestaña en segundo plano, al volver a ella.
+  const pendiente = useRef(false);
+  const esperaLeida = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const marcarLeida = (demora = 0) => {
+    clearTimeout(esperaLeida.current);
+    esperaLeida.current = setTimeout(() => {
+      pendiente.current = false;
+      conversacionesApi
+        .marcarLeida(id)
+        .then(() => {
+          qc.invalidateQueries({ queryKey: ["no-leidas"] });
+          qc.invalidateQueries({ queryKey: ["conversaciones"] });
+        })
+        .catch(() => {});
+    }, demora);
+  };
+  useEffect(() => {
+    ponerAbierta(id);
+    marcarLeida();
+    const alVolver = () => {
+      if (document.visibilityState === "visible" && pendiente.current) marcarLeida();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      ponerAbierta(null);
+      clearTimeout(esperaLeida.current);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
   const enVivo = usePanelEventos(
     id,
     (e) => {
-      if (e.evento === "mensaje")
-        agregarMensaje((e.datos as { mensaje: Mensaje }).mensaje);
-      else if (e.evento === "control") ponerControl(e.datos as Control);
+      if (e.evento === "mensaje") {
+        const m = (e.datos as { mensaje: Mensaje }).mensaje;
+        agregarMensaje(m);
+        if (m.de === "cliente") {
+          if (document.visibilityState === "visible") marcarLeida(1000);
+          else pendiente.current = true;
+        }
+      } else if (e.evento === "control") ponerControl(e.datos as Control);
     },
     () => void qc.invalidateQueries({ queryKey: clave }),
   );
