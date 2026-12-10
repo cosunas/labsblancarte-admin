@@ -171,6 +171,8 @@ export type ConversacionFila = {
   pausado_por: string | null;
   paciente_id: number | null;
   nombre: string | null;
+  /** Solo WhatsApp: nombre de perfil del contacto (migración 022). */
+  perfil_nombre: string | null;
   telefono: string | null;
   preguntas: number;
   ultimo_texto: string | null;
@@ -214,7 +216,7 @@ export type Mensaje = {
 };
 
 export type ConversacionDetalle = {
-  conversacion: { unique_id: string; visitor_id: string; canal: Canal; idioma: string; cerrada: number; costo_usd: number; created_at: string; updated_at: string; paciente_id: number | null; nombre: string | null; telefono: string | null; email: string | null; ultimo_cliente_at: string | null } & Etiquetas;
+  conversacion: { unique_id: string; visitor_id: string; canal: Canal; idioma: string; cerrada: number; costo_usd: number; created_at: string; updated_at: string; paciente_id: number | null; nombre: string | null; perfil_nombre: string | null; telefono: string | null; email: string | null; ultimo_cliente_at: string | null } & Etiquetas;
   control: Control;
   mensajes: Mensaje[];
 };
@@ -433,3 +435,27 @@ export const ESTADOS_PAGO: Record<EstadoPago, { label: string; clase: string }> 
 
 export const money = (n: number | null | undefined) =>
   n == null ? "Por confirmar" : new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 2 }).format(n);
+
+// ─── Usuarios del panel (todos con el mismo rol) ─────────────────────────────
+
+export type UsuarioPanel = {
+  id: number;
+  nombre: string;
+  email: string;
+  activo: number;
+  estado: "pendiente" | "activo" | "inactivo";
+  ultimo_acceso: string | null;
+  created_at: string;
+  invitacion_expira: string | null;
+};
+
+/** correoEnviado=false: no hay SMTP o falló; el enlace se comparte a mano. */
+export type ResultadoInvitacion = { ok: true; correoEnviado: boolean; enlace?: string };
+
+export const usuariosApi = {
+  lista: () => api.get<{ usuarios: UsuarioPanel[]; correo: boolean }>("/usuarios").then((r) => r.data),
+  invitar: (email: string) => api.post<ResultadoInvitacion>("/usuarios", { email }).then((r) => r.data),
+  reenviar: (id: number) => api.post<ResultadoInvitacion>(`/usuarios/${id}/reenviar`).then((r) => r.data),
+  cambiarActivo: (id: number, activo: boolean) => api.patch(`/usuarios/${id}`, { activo }),
+  borrarInvitacion: (id: number) => api.delete(`/usuarios/${id}`),
+};

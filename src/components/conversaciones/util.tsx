@@ -3,7 +3,14 @@ import { CalendarCheck, FileImage } from "lucide-react";
 import { Pill } from "@/components/ui-kit";
 import { formatDateTime } from "@/lib/utils";
 
-export const tituloConversacion = (c: { nombre: string | null; visitor_id: string }) => c.nombre || `Visitante ${c.visitor_id.slice(0, 8)}`;
+type ConNombre = { nombre: string | null; perfil_nombre?: string | null; visitor_id: string };
+
+/** Paciente, si no el nombre de perfil de WhatsApp, si no "Visitante …". */
+export const tituloConversacion = (c: ConNombre) => c.nombre || c.perfil_nombre || `Visitante ${c.visitor_id.slice(0, 8)}`;
+
+/** Nombre de WhatsApp aparte, cuando el título es el del paciente y no coincide. */
+export const nombreWhatsApp = (c: ConNombre) =>
+  c.perfil_nombre && c.nombre && c.perfil_nombre.trim().toLowerCase() !== c.nombre.trim().toLowerCase() ? c.perfil_nombre : null;
 
 /** Quita las marcas internas `[[...]]` que deja el agente en sus textos. */
 export const sinMarcas = (t: string | null | undefined) => (t ?? "").replace(/\[\[[^\]]*\]\]/g, "").trim();

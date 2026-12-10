@@ -10,17 +10,24 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ActivarRouteImport } from './routes/activar'
 import { Route as CalendarioRouteImport } from './routes/calendario'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PacientesRouteImport } from './routes/pacientes'
 import { Route as PagosRouteImport } from './routes/pagos'
 import { Route as ServiciosRouteImport } from './routes/servicios'
+import { Route as UsuariosRouteImport } from './routes/usuarios'
 import { Route as ConversacionesIndexRouteImport } from './routes/conversaciones.index'
 import { Route as ConversacionesIdRouteImport } from './routes/conversaciones.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ActivarRoute = ActivarRouteImport.update({
+  id: '/activar',
+  path: '/activar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CalendarioRoute = CalendarioRouteImport.update({
@@ -48,6 +55,11 @@ const ServiciosRoute = ServiciosRouteImport.update({
   path: '/servicios',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UsuariosRoute = UsuariosRouteImport.update({
+  id: '/usuarios',
+  path: '/usuarios',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConversacionesIndexRoute = ConversacionesIndexRouteImport.update({
   id: '/conversaciones/',
   path: '/conversaciones/',
@@ -61,32 +73,38 @@ const ConversacionesIdRoute = ConversacionesIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/activar': typeof ActivarRoute
   '/calendario': typeof CalendarioRoute
   '/login': typeof LoginRoute
   '/pacientes': typeof PacientesRoute
   '/pagos': typeof PagosRoute
   '/servicios': typeof ServiciosRoute
+  '/usuarios': typeof UsuariosRoute
   '/conversaciones/$id': typeof ConversacionesIdRoute
   '/conversaciones/': typeof ConversacionesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/activar': typeof ActivarRoute
   '/calendario': typeof CalendarioRoute
   '/login': typeof LoginRoute
   '/pacientes': typeof PacientesRoute
   '/pagos': typeof PagosRoute
   '/servicios': typeof ServiciosRoute
+  '/usuarios': typeof UsuariosRoute
   '/conversaciones/$id': typeof ConversacionesIdRoute
   '/conversaciones': typeof ConversacionesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/activar': typeof ActivarRoute
   '/calendario': typeof CalendarioRoute
   '/login': typeof LoginRoute
   '/pacientes': typeof PacientesRoute
   '/pagos': typeof PagosRoute
   '/servicios': typeof ServiciosRoute
+  '/usuarios': typeof UsuariosRoute
   '/conversaciones/$id': typeof ConversacionesIdRoute
   '/conversaciones/': typeof ConversacionesIndexRoute
 }
@@ -94,42 +112,50 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/activar'
     | '/calendario'
     | '/login'
     | '/pacientes'
     | '/pagos'
     | '/servicios'
+    | '/usuarios'
     | '/conversaciones/$id'
     | '/conversaciones/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/activar'
     | '/calendario'
     | '/login'
     | '/pacientes'
     | '/pagos'
     | '/servicios'
+    | '/usuarios'
     | '/conversaciones/$id'
     | '/conversaciones'
   id:
     | '__root__'
     | '/'
+    | '/activar'
     | '/calendario'
     | '/login'
     | '/pacientes'
     | '/pagos'
     | '/servicios'
+    | '/usuarios'
     | '/conversaciones/$id'
     | '/conversaciones/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ActivarRoute: typeof ActivarRoute
   CalendarioRoute: typeof CalendarioRoute
   LoginRoute: typeof LoginRoute
   PacientesRoute: typeof PacientesRoute
   PagosRoute: typeof PagosRoute
   ServiciosRoute: typeof ServiciosRoute
+  UsuariosRoute: typeof UsuariosRoute
   ConversacionesIdRoute: typeof ConversacionesIdRoute
   ConversacionesIndexRoute: typeof ConversacionesIndexRoute
 }
@@ -141,6 +167,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/activar': {
+      id: '/activar'
+      path: '/activar'
+      fullPath: '/activar'
+      preLoaderRoute: typeof ActivarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/calendario': {
@@ -178,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServiciosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/usuarios': {
+      id: '/usuarios'
+      path: '/usuarios'
+      fullPath: '/usuarios'
+      preLoaderRoute: typeof UsuariosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/conversaciones/': {
       id: '/conversaciones/'
       path: '/conversaciones'
@@ -197,11 +237,13 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ActivarRoute: ActivarRoute,
   CalendarioRoute: CalendarioRoute,
   LoginRoute: LoginRoute,
   PacientesRoute: PacientesRoute,
   PagosRoute: PagosRoute,
   ServiciosRoute: ServiciosRoute,
+  UsuariosRoute: UsuariosRoute,
   ConversacionesIdRoute: ConversacionesIdRoute,
   ConversacionesIndexRoute: ConversacionesIndexRoute,
 }

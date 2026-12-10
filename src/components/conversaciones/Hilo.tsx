@@ -24,6 +24,7 @@ import {
   sinMarcas,
   textoRestante,
   EtiquetasPills,
+  nombreWhatsApp,
   tituloConversacion,
   useAhora,
   ventanaWhatsApp,
@@ -135,6 +136,7 @@ export function Hilo({
 
   const { conversacion: c, control, mensajes } = data;
   const titulo = tituloConversacion(c);
+  const wa = nombreWhatsApp(c);
   // WhatsApp: la ventana de 24 h corre desde el último mensaje del cliente. Se toma también el
   // último que llegó por el socket, para que se reabra o extienda sin recargar.
   const ventana =
@@ -181,6 +183,7 @@ export function Hilo({
               />
             </div>
             <p className="text-xs text-muted-foreground">
+              {wa ? `WhatsApp: ${wa} · ` : ""}
               {c.telefono ? `${c.telefono} · ` : ""}
               {c.email ? `${c.email} · ` : ""}
               Inició {formatDateTime(c.created_at)} · idioma {c.idioma}

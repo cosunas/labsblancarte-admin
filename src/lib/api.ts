@@ -43,6 +43,17 @@ export function refrescar(): Promise<{ token: string; usuario: UsuarioSesion } |
   return enCurso;
 }
 
+/** Invitación al panel (sin sesión): correo de la invitación vigente. */
+export const leerInvitacion = (token: string) =>
+  crudo.get<{ email: string }>("/auth/invitacion", { params: { token } }).then((r) => r.data);
+
+/** Activa la cuenta invitada; la API abre la sesión (cookie) y da el access token. */
+export async function activarCuenta(d: { token: string; nombre: string; password: string }) {
+  const r = await crudo.post<{ token: string; usuario: UsuarioSesion }>("/auth/activar", d);
+  setToken(r.data.token);
+  return r.data;
+}
+
 export async function cerrarSesion() {
   setToken(null);
   await crudo.post("/auth/logout").catch(() => {});

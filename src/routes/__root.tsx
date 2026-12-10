@@ -25,21 +25,25 @@ function Splash() {
   );
 }
 
+// Páginas que se abren sin sesión.
+const PUBLICAS = new Set(["/login", "/activar"]);
+
 function AuthGate() {
   const { estado } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const enLogin = pathname === "/login";
+  const publica = PUBLICAS.has(pathname);
 
   useEffect(() => {
-    if (estado === "fuera" && !enLogin) navigate({ to: "/login" });
+    if (estado === "fuera" && !publica) navigate({ to: "/login" });
     // Al entrar desde el formulario navega el propio login; aquí solo "/" y un login con sesión ya abierta.
     if (estado === "dentro" && (enLogin || pathname === "/")) navigate({ to: "/conversaciones", replace: true });
-  }, [estado, enLogin, pathname, navigate]);
+  }, [estado, enLogin, publica, pathname, navigate]);
 
   if (estado === "cargando") return <Splash />;
-  if (estado === "fuera") return enLogin ? <Outlet /> : <Splash />;
-  if (enLogin) return <Outlet />;
+  if (estado === "fuera") return publica ? <Outlet /> : <Splash />;
+  if (publica) return <Outlet />;
   return (
     <AppLayout>
       <Outlet />

@@ -10,7 +10,7 @@ import { cn, formatDateTime, formatRelative } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { BorrarConConfirmacion, ErrorState, PageHeader, Pill } from "@/components/ui-kit";
-import { EtiquetasPills, sinMarcas, tituloConversacion, useAhora, ventanaWhatsApp, VentanaPill } from "@/components/conversaciones/util";
+import { EtiquetasPills, nombreWhatsApp, sinMarcas, tituloConversacion, useAhora, ventanaWhatsApp, VentanaPill } from "@/components/conversaciones/util";
 
 type Busqueda = { canal?: Canal; q?: string; pausado?: boolean; noLeidos?: boolean; id?: string };
 
@@ -145,6 +145,7 @@ function Conversaciones() {
 
 function Fila({ c, ahora, esAdmin, onBorrar }: { c: ConversacionFila; ahora: number; esAdmin: boolean; onBorrar: () => Promise<void> }) {
   const titulo = tituloConversacion(c);
+  const wa = nombreWhatsApp(c);
   const ventana = c.canal === "whatsapp" ? ventanaWhatsApp(c.ultimo_cliente_at, ahora) : null;
   const sinLeer = c.no_leidos > 0;
   return (
@@ -164,6 +165,7 @@ function Fila({ c, ahora, esAdmin, onBorrar }: { c: ConversacionFila; ahora: num
             >
               {titulo}
             </Link>
+            {wa && <span className="hidden truncate text-xs text-muted-foreground sm:inline" title="Nombre en WhatsApp">WhatsApp: {wa}</span>}
             {sinLeer && (
               <span className="flex-none rounded-full bg-brand-accent px-1.5 text-xs font-bold leading-5 text-white tabular-nums" title="Mensajes sin leer">
                 {c.no_leidos} sin leer
