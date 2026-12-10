@@ -350,7 +350,6 @@ export type ConfigDevellab = {
   vigilante_en_este_proceso: boolean;
   customer_configurado: boolean;
   sucursales_sin_branch: number;
-  metodo_pago_configurado: boolean;
   cola: { pendientes: number; errores: number; vencidas: number };
 };
 

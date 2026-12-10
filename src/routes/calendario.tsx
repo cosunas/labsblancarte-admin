@@ -588,7 +588,6 @@ function ConfigEnvio() {
           {!cfg.vigilante_en_este_proceso && <p className="text-warning-foreground">El vigilante no corre en este servidor (falta DEVELLAB_ENVIO=1).</p>}
           {!cfg.customer_configurado && <p className="text-danger">Falta DEVELLAB_CUSTOMER_ID en el servidor: las citas quedarán con error.</p>}
           {cfg.sucursales_sin_branch > 0 && <p className="text-danger">{cfg.sucursales_sin_branch} sucursal(es) sin id de Devellab.</p>}
-          {!cfg.metodo_pago_configurado && <p className="text-warning-foreground">Falta DEVELLAB_METODO_PAGO: los pagos en línea no se aplicarán a las órdenes de Devellab.</p>}
         </div>
         <div>
           <p className="field-label">Id de sucursal en Devellab</p>
