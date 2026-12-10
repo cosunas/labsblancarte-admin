@@ -26,6 +26,7 @@ import {
   ventanaWhatsApp,
   type Ventana,
 } from "./util";
+import { AdjuntoChat, textoSinLeyendas } from "./Adjunto";
 
 const MAX = 2000;
 
@@ -317,6 +318,8 @@ function Controles({
 
 function Burbuja({ m }: { m: Mensaje }) {
   const cliente = m.de === "cliente";
+  const adjuntos = m.adjuntos ?? [];
+  const texto = textoSinLeyendas(sinMarcas(m.texto), adjuntos);
   return (
     <div className={cn("flex", cliente ? "justify-start" : "justify-end")}>
       <div className={cn("max-w-[min(75%,48rem)]", !cliente && "text-right")}>
@@ -343,7 +346,14 @@ function Burbuja({ m }: { m: Mensaje }) {
             m.de === "asesor" && "rounded-tr-sm bg-brand text-brand-foreground",
           )}
         >
-          {sinMarcas(m.texto)}
+          {texto}
+          {adjuntos.length > 0 && (
+            <div className={cn("space-y-2", texto && "mt-2")}>
+              {adjuntos.map((a) => (
+                <AdjuntoChat key={`${a.tipo}:${a.id}`} a={a} enBurbujaOscura={!cliente} />
+              ))}
+            </div>
+          )}
         </div>
         {m.pagina && cliente && (
           <p className="mt-0.5 text-xs text-muted-foreground">

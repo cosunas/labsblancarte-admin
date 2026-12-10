@@ -184,11 +184,22 @@ export type EnvioWhatsApp = { enviado?: boolean; error?: string; nota?: string |
 
 export type Control = { bot_pausado: boolean; pausado_hasta: string | null; pausado_por: string | null; pausado_en: string | null };
 
+/**
+ * Archivo que acompaña un mensaje (chat_mensajes.adjuntos, migración 017):
+ * la orden médica que subió el paciente, el PDF de resultados que le mandó el bot
+ * (error = WhatsApp no lo aceptó) o la imagen/PDF que mandó con el bot en pausa.
+ */
+export type Adjunto =
+  | { tipo: "orden"; id: string }
+  | { tipo: "resultado"; id: number; folio: string; error?: boolean }
+  | { tipo: "archivo"; id: string };
+
 export type Mensaje = {
   id: number;
   role: "user" | "assistant";
   tipo: "pregunta" | "respuesta" | "pausado";
   texto: string | null;
+  adjuntos?: Adjunto[];
   pagina: string | null;
   autor_nombre: string | null;
   de: "cliente" | "bot" | "asesor";
@@ -314,6 +325,17 @@ export const ordenesApi = {
   /** El archivo va con el Bearer del panel: se pide como blob y se muestra con un object URL. */
   archivo: (id: string) => api.get<Blob>(`/ordenes/${encodeURIComponent(id)}/archivo`, { responseType: "blob" }).then((r) => r.data),
 };
+
+/** Archivo de un adjunto de la conversación, como blob (va con el Bearer del panel). */
+export function archivoDeAdjunto(a: Adjunto): Promise<Blob> {
+  const ruta =
+    a.tipo === "orden"
+      ? `/ordenes/${encodeURIComponent(a.id)}/archivo`
+      : a.tipo === "resultado"
+        ? `/resultados/${encodeURIComponent(String(a.id))}/archivo`
+        : `/chat-archivos/${encodeURIComponent(a.id)}/archivo`;
+  return api.get<Blob>(ruta, { responseType: "blob" }).then((r) => r.data);
+}
 
 export type ConfigDevellab = {
   devellab_hora_envio: string;
