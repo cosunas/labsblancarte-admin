@@ -181,6 +181,9 @@ export type ConversacionFila = {
   ultimo_cliente_at: string | null;
   /** Mensajes del paciente sin leer (marca compartida por el equipo). */
   no_leidos: number;
+  /** El asistente pidió un asesor (migración 026): borde rojo y hasta arriba hasta que se quite con el botón. */
+  soporte: boolean;
+  soporte_desde: string | null;
 } & Etiquetas;
 
 /** Etiquetas de la conversación: agendó una cita (no cancelada) y/o mandó foto de orden médica. */
@@ -191,7 +194,17 @@ export type NoLeidas = { conversaciones: number; mensajes: number };
 /** Resultado de mandar por Bird un mensaje de asesor (solo conversaciones de WhatsApp). */
 export type EnvioWhatsApp = { enviado?: boolean; error?: string; nota?: string | null; errorNota?: string };
 
-export type Control = { bot_pausado: boolean; pausado_hasta: string | null; pausado_por: string | null; pausado_en: string | null };
+export type Control = {
+  bot_pausado: boolean;
+  pausado_hasta: string | null;
+  pausado_por: string | null;
+  pausado_en: string | null;
+  /** Necesita soporte humano (el bot sigue activo). */
+  soporte: boolean;
+  soporte_desde: string | null;
+  soporte_quitado_por: string | null;
+  soporte_quitado_en: string | null;
+};
 
 /**
  * Archivo que acompaña un mensaje (chat_mensajes.adjuntos, migración 017):
@@ -401,6 +414,7 @@ export const conversacionesApi = {
   borrar: (id: string) => api.delete(`/conversaciones/${id}`),
   noLeidas: () => api.get<NoLeidas>("/conversaciones/no-leidas").then((r) => r.data),
   marcarLeida: (id: string) => api.post(`/conversaciones/${id}/leido`),
+  quitarSoporte: (id: string) => api.delete<{ control: Control }>(`/conversaciones/${id}/soporte`).then((r) => r.data.control),
   bot: (id: string, pausado: boolean) => api.patch<{ control: Control }>(`/conversaciones/${id}`, { bot_pausado: pausado }).then((r) => r.data.control),
 };
 

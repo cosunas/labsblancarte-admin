@@ -82,7 +82,7 @@ function Conversaciones() {
       <PageHeader
         eyebrow="Chat del sitio y WhatsApp"
         title="Conversaciones"
-        description="Lo que preguntan los pacientes en el chat y por WhatsApp. En WhatsApp solo puedes escribir hasta 24 h después del último mensaje del cliente. Abre una conversación para responder tú: el bot se pausa mientras atiendes."
+        description="Lo que preguntan los pacientes en el chat y por WhatsApp. Las marcadas en rojo necesitan soporte humano: el bot sigue contestando y quedan hasta arriba hasta que alguien quite la marca. En WhatsApp solo puedes escribir hasta 24 h después del último mensaje del cliente. Si respondes tú, el bot se pausa mientras atiendes."
         actions={
           <span className={cn("flex items-center gap-1.5 text-sm", enVivo ? "text-success" : "text-muted-foreground")}>
             <span className={cn("h-2 w-2 rounded-full", enVivo ? "bg-success" : "bg-muted-foreground")} />
@@ -149,7 +149,15 @@ function Fila({ c, ahora, esAdmin, onBorrar }: { c: ConversacionFila; ahora: num
   const ventana = c.canal === "whatsapp" ? ventanaWhatsApp(c.ultimo_cliente_at, ahora) : null;
   const sinLeer = c.no_leidos > 0;
   return (
-    <div className={cn("group relative flex gap-2 border-b px-4 py-3 last:border-b-0 hover:bg-muted/50", sinLeer && "bg-brand-accent/5", COLUMNAS)}>
+    <div
+      className={cn(
+        "group relative flex gap-2 border-b px-4 py-3 last:border-b-0 hover:bg-muted/50",
+        sinLeer && "bg-brand-accent/5",
+        // Necesita soporte humano: borde rojo llamativo (va hasta arriba, lo ordena el API).
+        c.soporte && "z-[1] rounded-md bg-red-50 shadow-[inset_0_0_0_3px_#dc2626] hover:bg-red-100/70",
+        COLUMNAS,
+      )}
+    >
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -165,6 +173,7 @@ function Fila({ c, ahora, esAdmin, onBorrar }: { c: ConversacionFila; ahora: num
             >
               {titulo}
             </Link>
+            {c.soporte && <SoporteTag />}
             {wa && <span className="hidden truncate text-xs text-muted-foreground sm:inline" title="Nombre en WhatsApp">WhatsApp: {wa}</span>}
             {sinLeer && (
               <span className="flex-none rounded-full bg-brand-accent px-1.5 text-xs font-bold leading-5 text-white tabular-nums" title="Mensajes sin leer">
@@ -222,5 +231,13 @@ function Fila({ c, ahora, esAdmin, onBorrar }: { c: ConversacionFila; ahora: num
         )}
       </div>
     </div>
+  );
+}
+
+function SoporteTag() {
+  return (
+    <span className="flex-none rounded-full bg-red-600 px-2 text-xs font-bold uppercase leading-5 tracking-wide text-white" title="El asistente pidió un asesor">
+      Necesita soporte humano
+    </span>
   );
 }

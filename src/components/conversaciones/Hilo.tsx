@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bot, Clock, Loader2, Send, UserRound } from "lucide-react";
+import { ArrowLeft, Bot, Clock, LifeBuoy, Loader2, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import {
@@ -120,6 +120,17 @@ export function Hilo({
     onError: (err) => toast.error(errorDe(err)),
   });
 
+  // Quita la marca "necesita soporte humano": sin borde rojo y deja de ir hasta arriba.
+  const soporte = useMutation({
+    mutationFn: () => conversacionesApi.quitarSoporte(id),
+    onSuccess: (c) => {
+      ponerControl(c);
+      qc.invalidateQueries({ queryKey: ["conversaciones"] });
+      toast.success("Soporte humano desactivado");
+    },
+    onError: (err) => toast.error(errorDe(err)),
+  });
+
   const fin = useRef<HTMLDivElement>(null);
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "end" });
@@ -229,6 +240,14 @@ export function Hilo({
         </div>
       </div>
 
+      {control.soporte && (
+        <BarraSoporte
+          desde={control.soporte_desde}
+          cargando={soporte.isPending}
+          onQuitar={() => soporte.mutate()}
+        />
+      )}
+
       {c.canal === "whatsapp" && (
         <BarraVentana ventana={ventana} ahora={ahora} />
       )}
@@ -318,6 +337,37 @@ function BarraVentana({
           escribir.
         </span>
       )}
+    </div>
+  );
+}
+
+/** El asistente pidió un asesor: aviso rojo con el botón para apagar el soporte humano. */
+function BarraSoporte({
+  desde,
+  cargando,
+  onQuitar,
+}: {
+  desde: string | null;
+  cargando: boolean;
+  onQuitar: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b-2 border-red-600 bg-red-50 px-4 py-2.5 text-sm text-red-800">
+      <LifeBuoy className="h-4 w-4 shrink-0 text-red-600" />
+      <span className="min-w-0 flex-1">
+        <b>Necesita soporte humano.</b> El asistente pidió un asesor
+        {desde ? ` ${formatRelative(desde)}` : ""}; el bot sigue contestando.
+        Cuando la atiendas, apaga la marca para que deje de ir hasta arriba.
+      </span>
+      <Button
+        size="sm"
+        onClick={onQuitar}
+        disabled={cargando}
+        className="bg-red-600 text-white hover:bg-red-700"
+      >
+        {cargando && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+        Quitar soporte humano
+      </Button>
     </div>
   );
 }
