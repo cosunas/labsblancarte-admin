@@ -12,6 +12,7 @@ import {
   ESTADOS_CITA,
   ESTADOS_DEVELLAB,
   ESTADOS_PAGO,
+  catalogoApi,
   citasApi,
   configuracionApi,
   money,
@@ -67,7 +68,7 @@ function Calendario() {
         .filter((c) => verCanceladas || c.estado !== "cancelada")
         .map((c) => ({
           id: c.folio,
-          title: `${c.nombre}${sucursal === TODAS ? ` · ${c.sucursal}` : ""}${c.devellab_estado === "enviada" ? " ✓" : c.devellab_estado === "error" || c.devellab_estado === "vencida" ? " ⚠" : ""}`,
+          title: `${c.nombre}${sucursal === TODAS ? ` · ${c.sucursal}` : ""}${c.devellab_estado === "enviada" ? " ✓" : c.devellab_estado === "error" || c.devellab_estado === "vencida" || c.devellab_estado === "revisar" ? " ⚠" : ""}`,
           start: `${c.fecha}T${c.hora}`,
           end: `${c.fecha}T${sumarMin(c.hora, c.slot_min || 15)}`,
           backgroundColor: ESTADOS_CITA[c.estado].color,
@@ -353,16 +354,7 @@ function DetalleCita({ cita }: { cita: Cita }) {
           ) : (
             !cita.estudios_por_confirmar?.length && <p className="text-muted-foreground">Trae orden médica; los estudios se definen en sucursal.</p>
           )}
-          {!!cita.estudios_por_confirmar?.length && (
-            <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 dark:border-amber-800 dark:bg-amber-950/40">
-              <p className="text-xs font-medium">De su orden médica, no están en el catálogo en línea (confirmar precio en sucursal):</p>
-              <ul className="mt-1 list-disc pl-5">
-                {cita.estudios_por_confirmar.map((e) => (
-                  <li key={e}>{e}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {!!cita.estudios_por_confirmar?.length && <PorConfirmar cita={cita} />}
         </div>
         {cita.orden_medica_id && <OrdenMedicaCita id={cita.orden_medica_id} />}
 
@@ -625,6 +617,87 @@ function Dato({ label, children }: { label: string; children: React.ReactNode })
     <div>
       <p className="field-label">{label}</p>
       <p>{children}</p>
+    </div>
+  );
+}
+
+// Estudios sin match en el catálogo: mientras haya alguno la cita no sale a Devellab
+// (devellab_estado 'revisar'). Cada uno se agrega desde el catálogo o se quita.
+function PorConfirmar({ cita }: { cita: Cita }) {
+  const qc = useQueryClient();
+  const pendientes = cita.estudios_por_confirmar ?? [];
+  const yaEnDevellab = cita.devellab_estado === "enviada" || cita.devellab_estado === "enviando";
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const busqueda = q.trim();
+  const resultados = useQuery({
+    queryKey: ["servicios-buscar", busqueda],
+    queryFn: () => catalogoApi.servicios({ q: busqueda, activo: "1" }),
+    enabled: !!abierto && busqueda.length >= 2,
+    staleTime: 60_000,
+  });
+  const resolver = useMutation({
+    mutationFn: (d: { asignar?: { texto: string; servicio_id: string }[]; quitar?: string[] }) => citasApi.porConfirmar(cita.folio, d),
+    onSuccess: (r) => {
+      toast.success(r.estudios_por_confirmar.length ? "Listo" : r.devellab_estado === "pendiente" ? "Estudios resueltos: la cita ya se puede enviar a Devellab" : "Estudios resueltos");
+      setAbierto(null);
+      setQ("");
+      qc.invalidateQueries({ queryKey: ["citas"] });
+    },
+    onError: (err) => toast.error(errorDe(err)),
+  });
+
+  return (
+    <div className="mt-2 rounded-lg border border-red-300 bg-red-50 p-2.5 dark:border-red-800 dark:bg-red-950/40">
+      <p className="text-xs font-medium">
+        No están en el catálogo en línea.{" "}
+        {yaEnDevellab
+          ? "La cita ya está en Devellab: agrégalos allá."
+          : "La cita no se envía a Devellab hasta que agregues cada uno desde el catálogo o lo quites."}
+      </p>
+      <ul className="mt-2 space-y-2">
+        {pendientes.map((texto) => (
+          <li key={texto} className="rounded-md border bg-background p-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium">{texto}</span>
+              {!yaEnDevellab && (
+                <span className="flex shrink-0 gap-1">
+                  <Button size="sm" variant="outline" onClick={() => { setAbierto(abierto === texto ? null : texto); setQ(""); }}>
+                    Agregar del catálogo
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={resolver.isPending} onClick={() => resolver.mutate({ quitar: [texto] })}>
+                    Quitar
+                  </Button>
+                </span>
+              )}
+            </div>
+            {abierto === texto && (
+              <div className="mt-2 space-y-1">
+                <Input autoFocus placeholder="Buscar en el catálogo (nombre o clave)" value={q} onChange={(e) => setQ(e.target.value)} />
+                {busqueda.length >= 2 && (
+                  <ul className="max-h-56 divide-y overflow-y-auto rounded-md border">
+                    {resultados.isLoading && <li className="px-2 py-1.5 text-muted-foreground">Buscando…</li>}
+                    {resultados.data?.length === 0 && <li className="px-2 py-1.5 text-muted-foreground">Sin resultados</li>}
+                    {resultados.data?.slice(0, 20).map((s) => (
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          className="flex w-full justify-between px-2 py-1.5 text-left hover:bg-muted disabled:opacity-50"
+                          disabled={resolver.isPending}
+                          onClick={() => resolver.mutate({ asignar: [{ texto, servicio_id: s.id }] })}
+                        >
+                          <span>{s.nombre}</span>
+                          <span className="text-muted-foreground">{money(s.precio)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

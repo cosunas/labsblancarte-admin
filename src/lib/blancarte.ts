@@ -65,7 +65,7 @@ export type Sucursal = { id: string; nombre: string; es_matriz: number; domicili
 export type EstadoCita = "pendiente" | "confirmada" | "cancelada" | "atendida" | "no_asistio";
 
 /** Envío de la cita a Devellab (se manda el día de la cita, ver blancarte-api/lib/devellab-ordenes.js). */
-export type EstadoDevellab = "no_aplica" | "pendiente" | "enviando" | "enviada" | "error" | "vencida";
+export type EstadoDevellab = "no_aplica" | "pendiente" | "enviando" | "enviada" | "error" | "vencida" | "revisar";
 export type EstadoPagoDevellab = "pendiente" | "aplicado" | "revisar" | "cancelado";
 
 /** Pago en línea de la cita con Mercado Pago (opcional; ver blancarte-api/lib/pagos.js). */
@@ -306,6 +306,11 @@ export const citasApi = {
     api
       .post<{ ok: boolean; devellab_estado: EstadoDevellab; devellab_order_id: number | null; devellab_error: string | null }>(`/citas/${encodeURIComponent(folio)}/devellab`)
       .then((r) => r.data),
+  /** Estudios sin match: asignar cada texto a un servicio del catálogo o quitarlo. Sin pendientes, la cita sale a Devellab. */
+  porConfirmar: (folio: string, d: { asignar?: { texto: string; servicio_id: string }[]; quitar?: string[] }) =>
+    api
+      .post<{ ok: true; estudios_por_confirmar: string[]; devellab_estado: EstadoDevellab }>(`/citas/${encodeURIComponent(folio)}/por-confirmar`, { asignar: [], quitar: [], ...d })
+      .then((r) => r.data),
   /** Pago por revisar en Devellab: reintentar ApplyPayment, o marcarlo como ya registrado / resuelto allá. */
   pagoDevellab: (folio: string, accion: "reintentar" | "aplicado" | "resuelto") =>
     api
@@ -435,6 +440,7 @@ export const ESTADOS_DEVELLAB: Record<EstadoDevellab, { label: string; clase: st
   enviada: { label: "En Devellab", clase: "bg-success-soft text-success" },
   error: { label: "Error al enviar", clase: "bg-danger-soft text-danger" },
   vencida: { label: "No se envió (pasó el día)", clase: "bg-danger-soft text-danger" },
+  revisar: { label: "Estudios por revisar: no se envía", clase: "bg-danger-soft text-danger" },
 };
 
 export const ESTADOS_PAGO: Record<EstadoPago, { label: string; clase: string }> = {
