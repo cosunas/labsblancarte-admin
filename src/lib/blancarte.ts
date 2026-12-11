@@ -60,7 +60,7 @@ export type ServicioCambios = Partial<{
   componentes: string[];
 }>;
 
-export type Sucursal = { id: string; nombre: string; es_matriz: number; domicilio: string; telefono: string; slot_min: number; capacidad_slot: number; activo: number; devellab_branch_id: number | null };
+export type Sucursal = { id: string; nombre: string; es_matriz: number; domicilio: string; telefono: string; slot_min: number; capacidad_slot: number; activo: number; devellab_branch_id: number | null; citas_hasta: string | null; muestras_hasta: string | null };
 
 export type EstadoCita = "pendiente" | "confirmada" | "cancelada" | "atendida" | "no_asistio";
 
