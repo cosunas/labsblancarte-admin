@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bot, Clock, LifeBuoy, Loader2, Send, UserRound } from "lucide-react";
+import { ArrowLeft, Bot, ClipboardList, Clock, LifeBuoy, Loader2, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import {
@@ -243,6 +243,7 @@ export function Hilo({
       {control.soporte && (
         <BarraSoporte
           desde={control.soporte_desde}
+          pendientes={pendientesDesde(mensajes, control.soporte_desde)}
           cargando={soporte.isPending}
           onQuitar={() => soporte.mutate()}
         />
@@ -344,21 +345,35 @@ function BarraVentana({
 /** El asistente pidió un asesor: aviso rojo con el botón para apagar el soporte humano. */
 function BarraSoporte({
   desde,
+  pendientes,
   cargando,
   onQuitar,
 }: {
   desde: string | null;
+  pendientes: string[];
   cargando: boolean;
   onQuitar: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3 border-b-2 border-red-600 bg-red-50 px-4 py-2.5 text-sm text-red-800">
-      <LifeBuoy className="h-4 w-4 shrink-0 text-red-600" />
-      <span className="min-w-0 flex-1">
-        <b>Necesita soporte humano.</b> El asistente pidió un asesor
-        {desde ? ` ${formatRelative(desde)}` : ""}; el bot sigue contestando.
-        Cuando la atiendas, apaga la marca para que deje de ir hasta arriba.
-      </span>
+      <LifeBuoy className="h-4 w-4 shrink-0 self-start text-red-600 mt-0.5" />
+      <div className="min-w-0 flex-1">
+        <p>
+          <b>Necesita soporte humano.</b> El asistente pidió un asesor
+          {desde ? ` ${formatRelative(desde)}` : ""}; el bot sigue contestando.
+          Cuando la atiendas, apaga la marca para que deje de ir hasta arriba.
+        </p>
+        {pendientes.length > 0 && (
+          <div className="mt-1.5">
+            <p className="font-semibold">Pendientes por resolverle al paciente:</p>
+            <ul className="mt-0.5 list-disc space-y-0.5 pl-5">
+              {pendientes.map((p, i) => (
+                <li key={i}>{p}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
       <Button
         size="sm"
         onClick={onQuitar}
@@ -411,7 +426,47 @@ function Controles({
   );
 }
 
+/** Renglones de una nota de pendientes ("• a\n• b" → ["a", "b"]). */
+const renglonesNota = (t: string | null) =>
+  (t ?? "")
+    .split("\n")
+    .map((l) => l.replace(/^\s*[•\-*]\s*/, "").trim())
+    .filter(Boolean);
+
+/** Pendientes de las notas desde que se marcó el soporte actual (sin repetir). */
+function pendientesDesde(mensajes: Mensaje[], desde: string | null): string[] {
+  const inicio = desde ? new Date(desde).getTime() - 1000 : 0;
+  const vistos = new Set<string>();
+  return mensajes
+    .filter((m) => m.de === "nota" && new Date(m.created_at).getTime() >= inicio)
+    .flatMap((m) => renglonesNota(m.texto))
+    .filter((p) => (vistos.has(p.toLowerCase()) ? false : (vistos.add(p.toLowerCase()), true)));
+}
+
+/** Nota interna del asistente para el equipo: el paciente no la ve. */
+function NotaPendientes({ m }: { m: Mensaje }) {
+  return (
+    <div className="flex justify-center py-1">
+      <div className="w-full max-w-[85%] rounded-lg border border-dashed border-red-400 bg-red-50/70 px-3.5 py-2 text-sm text-red-900">
+        <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-red-700">
+          <ClipboardList className="h-3.5 w-3.5" />
+          Nota para el equipo · pendientes
+          <span className="font-normal normal-case tracking-normal text-red-600/80">
+            · {formatTime(m.created_at)} · el paciente no la ve
+          </span>
+        </p>
+        <ul className="list-disc space-y-0.5 pl-5">
+          {renglonesNota(m.texto).map((p, i) => (
+            <li key={i}>{p}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 function Burbuja({ m }: { m: Mensaje }) {
+  if (m.de === "nota") return <NotaPendientes m={m} />;
   const cliente = m.de === "cliente";
   const adjuntos = m.adjuntos ?? [];
   const texto = textoSinLeyendas(sinMarcas(m.texto), adjuntos);

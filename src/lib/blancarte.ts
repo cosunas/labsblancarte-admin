@@ -219,12 +219,13 @@ export type Adjunto =
 export type Mensaje = {
   id: number;
   role: "user" | "assistant";
-  tipo: "pregunta" | "respuesta" | "pausado";
+  /** nota: pendientes para el equipo cuando se pidió soporte humano (solo el panel la ve). */
+  tipo: "pregunta" | "respuesta" | "pausado" | "nota";
   texto: string | null;
   adjuntos?: Adjunto[];
   pagina: string | null;
   autor_nombre: string | null;
-  de: "cliente" | "bot" | "asesor";
+  de: "cliente" | "bot" | "asesor" | "nota";
   created_at: string;
 };
 
