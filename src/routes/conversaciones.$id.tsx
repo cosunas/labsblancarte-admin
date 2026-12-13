@@ -46,7 +46,7 @@ function Conversacion() {
   };
 
   return (
-    <div className="h-[calc(100dvh-9.5rem)] min-h-[28rem] overflow-hidden rounded-xl border bg-card shadow-sm lg:h-[calc(100dvh-7rem)]">
+    <div className="h-[calc(100dvh-7.75rem)] min-h-[28rem] overflow-hidden rounded-xl border bg-card shadow-sm lg:h-[calc(100dvh-5.25rem)]">
       <Hilo key={id} id={id} onCerrar={volver} onBorrar={esAdmin ? borrar : undefined} />
     </div>
   );

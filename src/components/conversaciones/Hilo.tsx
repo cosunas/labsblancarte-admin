@@ -167,7 +167,7 @@ export function Hilo({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-2">
         <div className="flex min-w-0 items-start gap-2">
           <button
             onClick={onCerrar}
@@ -252,8 +252,8 @@ export function Hilo({
         <BarraVentana ventana={ventana} ahora={ahora} />
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto bg-background px-4 py-4">
-        <div className="mx-auto max-w-4xl space-y-3">
+      <div className="min-h-0 flex-1 overflow-y-auto bg-background px-3 py-3 sm:px-6">
+        <div className="w-full space-y-2">
           {mensajes.length === 0 && (
             <p className="text-center text-sm text-muted-foreground">
               Sin mensajes.
@@ -417,7 +417,7 @@ function Burbuja({ m }: { m: Mensaje }) {
   const texto = textoSinLeyendas(sinMarcas(m.texto), adjuntos);
   return (
     <div className={cn("flex", cliente ? "justify-start" : "justify-end")}>
-      <div className={cn("max-w-[min(75%,48rem)]", !cliente && "text-right")}>
+      <div className={cn("max-w-[80%]", !cliente && "text-right")}>
         <p
           className="mb-0.5 flex items-center gap-1 text-xs text-muted-foreground"
           style={{ justifyContent: cliente ? "flex-start" : "flex-end" }}
@@ -434,7 +434,7 @@ function Burbuja({ m }: { m: Mensaje }) {
         </p>
         <div
           className={cn(
-            "whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-left shadow-sm",
+            "whitespace-pre-wrap break-words rounded-2xl px-3.5 py-1.5 text-left shadow-sm",
             m.de === "cliente" && "rounded-tl-sm border bg-card",
             m.de === "bot" &&
               "rounded-tr-sm bg-primary text-primary-foreground",
@@ -500,8 +500,8 @@ function Composer({
     }
   };
   return (
-    <div className="border-t px-4 py-3">
-      <div className="mx-auto max-w-4xl">
+    <div className="border-t px-3 py-2 sm:px-6">
+      <div className="w-full">
         <div className="flex items-end gap-2">
           <Textarea
             value={texto}

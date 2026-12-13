@@ -1,5 +1,5 @@
 // Barra superior igual a la de los paneles de Asset y Atenea: logo, pestañas subrayadas, buscador Ctrl K y sesión.
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { Bell, BellOff, CalendarDays, CreditCard, FlaskConical, LogOut, MessagesSquare, Search, UserCog, Users } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
@@ -58,6 +58,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { usuario, salir } = useAuth();
   const [paleta, setPaleta] = useState(false);
   useAvisosNoLeidos();
+  // Con una conversación abierta el hilo usa todo el ancho y casi todo el alto.
+  const enHilo = useLocation({ select: (l) => l.pathname.startsWith("/conversaciones/") });
   return (
     <div className="flex h-dvh flex-col bg-background">
       <header className="flex-none border-b border-border bg-card">
@@ -94,7 +96,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </nav>
       </header>
       <main className="min-h-0 flex-1 overflow-auto">
-        <div className="mx-auto flex min-h-full w-full max-w-[1400px] flex-col px-4 py-6 sm:px-6">{children}</div>
+        <div
+          className={
+            enHilo
+              ? "flex min-h-full w-full flex-col px-2 py-2 sm:px-3"
+              : "mx-auto flex min-h-full w-full max-w-[1400px] flex-col px-4 py-6 sm:px-6"
+          }
+        >
+          {children}
+        </div>
       </main>
       <CommandPalette open={paleta} onOpenChange={setPaleta} />
     </div>
