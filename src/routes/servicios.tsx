@@ -10,6 +10,7 @@ import { PageHeader, Panel } from "@/components/ui-kit";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -32,8 +33,10 @@ function Servicios() {
   const [q, setQ] = useState("");
   const [categoria, setCategoria] = useState(TODOS);
   const [tipo, setTipo] = useState(TODOS);
-  const [activo, setActivo] = useState(TODOS);
+  // Por omisión solo activos: los estudios publicados, como en el PDF del catálogo.
+  const [activo, setActivo] = useState("1");
   const [sinPrecio, setSinPrecio] = useState(false);
+  const [marcados, setMarcados] = useState(TODOS);
   const { id: idBuscado } = Route.useSearch();
   const navigate = useNavigate({ from: "/servicios" });
   const [editando, setEditandoEstado] = useState<string | "nuevo" | null>(idBuscado ?? null);
@@ -50,15 +53,22 @@ function Servicios() {
     tipo: tipo === TODOS ? undefined : tipo,
     activo: activo === TODOS ? undefined : activo,
     sin_precio: sinPrecio ? "1" : undefined,
+    seleccionado: marcados === TODOS ? undefined : marcados,
+    orden: "alfabetico" as const,
   };
   const { data: servicios = [], isLoading } = useQuery({ queryKey: ["servicios", filtros], queryFn: () => catalogoApi.servicios(filtros) });
+  const nMarcados = servicios.filter((s) => s.seleccionado).length;
 
-  const alternarActivo = async (s: ServicioFila) => {
+  // Casilla: marca interna de qué estudios usaremos para el sitio y el agente. Solo se guarda
+  // (servicios.seleccionado); por ahora no cambia nada en el sitio ni en el chat.
+  const alternarSeleccion = async (s: ServicioFila, valor: boolean) => {
+    const poner = (v: boolean) =>
+      qc.setQueryData<ServicioFila[]>(["servicios", filtros], (lista) => lista?.map((x) => (x.id === s.id ? { ...x, seleccionado: v ? 1 : 0 } : x)));
+    poner(valor);
     try {
-      await catalogoApi.actualizar(s.id, { activo: !s.activo });
-      toast.success(s.activo ? `${s.nombre} desactivado` : `${s.nombre} activado`);
-      qc.invalidateQueries({ queryKey: ["servicios"] });
+      await catalogoApi.actualizar(s.id, { seleccionado: valor });
     } catch (err) {
+      poner(!valor);
       toast.error(errorDe(err));
     }
   };
@@ -68,7 +78,7 @@ function Servicios() {
       <PageHeader
         eyebrow="Catálogo"
         title="Servicios"
-        description={`${servicios.length} estudios y perfiles. Los cambios se ven en el sitio y en el chat en menos de 2 minutos.`}
+        description={`${servicios.length} estudios y perfiles en orden alfabético · ${nMarcados} marcados. La casilla es una marca interna de cuáles usaremos para el sitio y el agente: por ahora no cambia nada en el sitio ni en el chat. Las ediciones de la ficha sí se ven en el sitio y el chat en menos de 2 minutos.`}
         actions={
           <div className="flex items-start gap-2">
             {usuario?.rol === "admin" && <ActualizarDevellab />}
@@ -109,58 +119,67 @@ function Servicios() {
               <SelectItem value="0">Inactivos</SelectItem>
             </SelectContent>
           </Select>
+          <Select value={marcados} onValueChange={setMarcados}>
+            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TODOS}>Marcados y sin marcar</SelectItem>
+              <SelectItem value="1">Marcados</SelectItem>
+              <SelectItem value="0">Sin marcar</SelectItem>
+            </SelectContent>
+          </Select>
           <label className="ml-2 flex items-center gap-2 text-sm">
             <Switch checked={sinPrecio} onCheckedChange={setSinPrecio} /> Sin precio
           </label>
         </div>
 
+        {/* Misma tabla que el PDF del catálogo (Público General, orden alfabético) + casilla de selección. */}
         <Panel>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Servicio</TableHead>
+                <TableHead className="w-10 text-center">
+                  <span className="sr-only">Marcado para sitio y agente</span>
+                </TableHead>
+                <TableHead className="w-10 text-right">#</TableHead>
+                <TableHead>Estudio</TableHead>
+                <TableHead>ID Devellab</TableHead>
                 <TableHead>Categoría</TableHead>
+                <TableHead>Tipo</TableHead>
                 <TableHead>Muestra</TableHead>
                 <TableHead>Entrega</TableHead>
                 <TableHead className="text-right">Precio</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead className="text-center">Activo</TableHead>
+                <TableHead className="min-w-[20rem]">Indicaciones (Devellab)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading && (
-                <TableRow><TableCell colSpan={8} className="text-muted-foreground">Cargando…</TableCell></TableRow>
+                <TableRow><TableCell colSpan={10} className="text-muted-foreground">Cargando…</TableCell></TableRow>
               )}
               {!isLoading && servicios.length === 0 && (
-                <TableRow><TableCell colSpan={8} className="text-muted-foreground">Sin resultados.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={10} className="text-muted-foreground">Sin resultados.</TableCell></TableRow>
               )}
-              {servicios.map((s) => (
-                <TableRow key={s.id} className={cn("cursor-pointer", !s.activo && "opacity-55")} onClick={() => setEditando(s.id)}>
-                  <TableCell>
-                    <p className="font-medium">{s.nombre}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {s.id}
-                      {s.tipo === "perfil" && ` · perfil de ${s.componentes}`}
-                    </p>
-                  </TableCell>
-                  <TableCell>{s.categoria}</TableCell>
-                  <TableCell className="capitalize">{s.muestra || "—"}</TableCell>
-                  <TableCell>{s.tiempo_entrega_dias == null ? "No definido" : s.tiempo_entrega_dias ? `${s.tiempo_entrega_dias} d` : "Mismo día"}</TableCell>
-                  <TableCell className="text-right">
-                    <span className={cn(s.precio == null && "text-danger")}>{money(s.precio)}</span>
-                    {s.precio != null && !!s.precio_referencia && <span className="block text-xs text-warning-foreground">referencia</span>}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {!!s.popular && <span className="rounded bg-info-soft px-1.5 text-xs text-info">Popular</span>}
-                      <span className={cn("rounded px-1.5 text-xs", s.revisado ? "bg-success-soft text-success" : "bg-muted text-muted-foreground")}>
-                        {s.revisado ? "Revisado" : "Sin revisar"}
-                      </span>
-                    </div>
-                  </TableCell>
+              {servicios.map((s, i) => (
+                <TableRow key={s.id} className={cn("cursor-pointer align-top", !s.activo && "opacity-55")} onClick={() => setEditando(s.id)}>
                   <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                    <Switch checked={!!s.activo} onCheckedChange={() => alternarActivo(s)} aria-label="Activo" />
+                    <Checkbox
+                      checked={!!s.seleccionado}
+                      onCheckedChange={(v) => alternarSeleccion(s, v === true)}
+                      aria-label={`Marcar ${s.nombre}`}
+                    />
                   </TableCell>
+                  <TableCell className="text-right text-xs text-muted-foreground">{i + 1}</TableCell>
+                  <TableCell className="font-medium">{s.nombre}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs">{s.devellab_id ?? "—"}</TableCell>
+                  <TableCell>{s.categoria}</TableCell>
+                  <TableCell className="whitespace-nowrap">{s.tipo === "perfil" ? `Perfil (${s.componentes})` : "Estudio"}</TableCell>
+                  <TableCell className="capitalize">{s.muestra || "Por confirmar"}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {s.tiempo_entrega_dias == null ? "No definido" : s.tiempo_entrega_dias === 0 ? "Mismo día" : `${s.tiempo_entrega_dias} ${s.tiempo_entrega_dias === 1 ? "día" : "días"}`}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right">
+                    <span className={cn(s.precio == null && "text-danger")}>{money(s.precio)}</span>
+                  </TableCell>
+                  <TableCell className="whitespace-pre-line text-xs text-muted-foreground">{s.preparacion?.trim() || "—"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

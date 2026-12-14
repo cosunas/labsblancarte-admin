@@ -8,6 +8,7 @@ export type Opcion = { clave: string; valores: string[] };
 
 export type ServicioFila = {
   id: string;
+  devellab_id: string | null;
   tipo: "estudio" | "perfil";
   categoria_id: string;
   categoria: string;
@@ -17,9 +18,11 @@ export type ServicioFila = {
   tiempo_entrega_dias: number | null;
   precio: number | null;
   precio_referencia: number;
+  preparacion: string | null; // indicaciones de Devellab tal cual
   revisado: number;
   popular: number;
   activo: number;
+  seleccionado: number; // marca interna (casilla de la tabla); no la usa el sitio ni el agente
   componentes: number;
   updated_at: string;
 };
@@ -55,6 +58,7 @@ export type ServicioCambios = Partial<{
   revisado: boolean;
   popular: boolean;
   activo: boolean;
+  seleccionado: boolean;
   componentes: string[];
 }>;
 
@@ -239,7 +243,7 @@ const limpio = (p: Record<string, string | undefined>) => Object.fromEntries(Obj
 
 export const catalogoApi = {
   categorias: () => api.get<{ categorias: Categoria[] }>("/categorias").then((r) => r.data.categorias),
-  servicios: (f: { q?: string; categoria?: string; tipo?: string; activo?: string; sin_precio?: string } = {}) =>
+  servicios: (f: { q?: string; categoria?: string; tipo?: string; activo?: string; sin_precio?: string; seleccionado?: string; orden?: "alfabetico" } = {}) =>
     api.get<{ servicios: ServicioFila[] }>("/servicios", { params: limpio(f) }).then((r) => r.data.servicios),
   servicio: (id: string) => api.get<{ servicio: Servicio }>(`/servicios/${encodeURIComponent(id)}`).then((r) => r.data.servicio),
   crear: (d: ServicioCambios) => api.post("/servicios", d),
