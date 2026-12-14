@@ -14,7 +14,6 @@ export type ServicioFila = {
   nombre: string;
   nombre_en: string | null;
   muestra: string | null;
-  ayuno_horas: number | null;
   tiempo_entrega_dias: number | null;
   precio: number | null;
   precio_referencia: number;
@@ -48,7 +47,6 @@ export type ServicioCambios = Partial<{
   descripcion_en: string | null;
   preparacion: string | null;
   muestra: string | null;
-  ayuno_horas: number | null;
   tiempo_entrega_dias: number | null;
   precio: number | null;
   precio_referencia: boolean;

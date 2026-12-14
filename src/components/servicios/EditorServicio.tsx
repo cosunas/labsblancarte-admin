@@ -28,7 +28,6 @@ type Form = {
   descripcion_en: string;
   preparacion: string;
   muestra: string;
-  ayuno_horas: string;
   tiempo_entrega_dias: string;
   precio: string;
   precio_referencia: boolean;
@@ -42,7 +41,7 @@ type Form = {
 
 const vacio = (categoria: string): Form => ({
   id: "", tipo: "estudio", categoria_id: categoria, nombre: "", nombre_en: "", alias: "", descripcion: "", descripcion_en: "",
-  preparacion: "", muestra: SIN, ayuno_horas: "", tiempo_entrega_dias: "", precio: "", precio_referencia: false, opciones: [],
+  preparacion: "", muestra: SIN, tiempo_entrega_dias: "", precio: "", precio_referencia: false, opciones: [],
   fuente_url: "", revisado: false, popular: false, activo: true, componentes: [],
 });
 
@@ -57,7 +56,6 @@ const deServicio = (s: Servicio): Form => ({
   descripcion_en: s.descripcion_en ?? "",
   preparacion: s.preparacion ?? "",
   muestra: s.muestra ?? SIN,
-  ayuno_horas: s.ayuno_horas == null ? "" : String(s.ayuno_horas),
   tiempo_entrega_dias: s.tiempo_entrega_dias == null ? "" : String(s.tiempo_entrega_dias),
   precio: s.precio == null ? "" : String(s.precio),
   precio_referencia: !!s.precio_referencia,
@@ -86,7 +84,6 @@ function aCambios(f: Form, nuevo: boolean): ServicioCambios {
     descripcion_en: texto(f.descripcion_en),
     preparacion: texto(f.preparacion),
     muestra: f.muestra === SIN ? null : f.muestra,
-    ayuno_horas: entero(f.ayuno_horas),
     tiempo_entrega_dias: entero(f.tiempo_entrega_dias),
     precio: f.precio.trim() === "" ? null : Number(f.precio),
     precio_referencia: f.precio_referencia,
@@ -195,9 +192,6 @@ function Formulario({ servicio, categorias, onListo }: { servicio: Servicio | nu
               </SelectContent>
             </Select>
           </Campo>
-          <Campo label="Ayuno (horas)" ayuda="0 = sin ayuno; vacío = por confirmar.">
-            <Input type="number" min={0} max={24} value={f.ayuno_horas} onChange={(e) => set("ayuno_horas", e.target.value)} />
-          </Campo>
           <Campo label="Entrega (días)" ayuda="0 = mismo día.">
             <Input type="number" min={0} max={60} value={f.tiempo_entrega_dias} onChange={(e) => set("tiempo_entrega_dias", e.target.value)} />
           </Campo>
@@ -213,8 +207,8 @@ function Formulario({ servicio, categorias, onListo }: { servicio: Servicio | nu
           <Campo label="Descripción en inglés">
             <Textarea rows={3} value={f.descripcion_en} onChange={(e) => set("descripcion_en", e.target.value)} />
           </Campo>
-          <Campo label="Preparación">
-            <Textarea rows={2} value={f.preparacion} onChange={(e) => set("preparacion", e.target.value)} />
+          <Campo label="Indicaciones (Devellab)" ayuda="Texto tal cual de Devellab, con el ayuno. Lo lee el agente y se muestra en la ficha del sitio. Actualizar estudios lo reemplaza con lo de Devellab.">
+            <Textarea rows={4} value={f.preparacion} onChange={(e) => set("preparacion", e.target.value)} />
           </Campo>
           <Campo label="Fuente de la descripción (URL)">
             <Input value={f.fuente_url} onChange={(e) => set("fuente_url", e.target.value)} />

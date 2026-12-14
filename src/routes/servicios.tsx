@@ -121,7 +121,6 @@ function Servicios() {
                 <TableHead>Servicio</TableHead>
                 <TableHead>Categoría</TableHead>
                 <TableHead>Muestra</TableHead>
-                <TableHead>Ayuno</TableHead>
                 <TableHead>Entrega</TableHead>
                 <TableHead className="text-right">Precio</TableHead>
                 <TableHead>Estado</TableHead>
@@ -146,7 +145,6 @@ function Servicios() {
                   </TableCell>
                   <TableCell>{s.categoria}</TableCell>
                   <TableCell className="capitalize">{s.muestra || "—"}</TableCell>
-                  <TableCell>{s.ayuno_horas == null ? "—" : s.ayuno_horas ? `${s.ayuno_horas} h` : "Sin ayuno"}</TableCell>
                   <TableCell>{s.tiempo_entrega_dias == null ? "No definido" : s.tiempo_entrega_dias ? `${s.tiempo_entrega_dias} d` : "Mismo día"}</TableCell>
                   <TableCell className="text-right">
                     <span className={cn(s.precio == null && "text-danger")}>{money(s.precio)}</span>
