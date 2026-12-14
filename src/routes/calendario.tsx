@@ -232,11 +232,12 @@ function OrdenMedicaCita({ id }: { id: string }) {
         <div>
           <p className="text-xs font-medium">Lo que se leyó</p>
           <ul className="text-xs">
-            {leidos.map((e) => (
-              <li key={e.n}>
+            {leidos.map((e, i) => (
+              <li key={i}>
                 {e.n}. {e.texto}
                 {e.subopcion ? ` (${e.subopcion})` : ""} → {e.servicio?.nombre ?? e.nombre_sugerido ?? e.candidatos?.map((c) => c.nombre).join(" / ") ?? "—"}
                 {e.confianza === "baja" ? " · lectura dudosa" : ""}
+                {e.confianza === "media" ? " · no se lee bien: se le preguntó al paciente, no está en la lista" : ""}
               </li>
             ))}
           </ul>
