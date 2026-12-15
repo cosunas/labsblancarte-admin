@@ -69,16 +69,15 @@ const guardado = <T extends string>(clave: string, def: T): T => {
 function Calendario() {
   const qc = useQueryClient();
   const [rango, setRango] = useState<{ desde: string; hasta: string } | null>(null);
-  const [vista, setVista] = useState<Vista>(() => guardado<Vista>("calendario.vista", "calendario"));
+  const [vista, setVista] = useState<Vista>(() => guardado<Vista>("calendario.vista2", "sucursal"));
   const [sucursal, setSucursal] = useState<string>(() => guardado<string>("calendario.sucursal", TODAS));
   const [dia, setDia] = useState(hoyMexicali);
-  const [verCanceladas, setVerCanceladas] = useState(false);
   const [abierta, setAbierta] = useState<string | null>(null);
   const [verEnvio, setVerEnvio] = useState(false);
 
   useEffect(() => {
     try {
-      localStorage.setItem("calendario.vista", vista);
+      localStorage.setItem("calendario.vista2", vista);
       localStorage.setItem("calendario.sucursal", sucursal);
     } catch {
       /* sin localStorage */
@@ -98,7 +97,7 @@ function Calendario() {
     enabled: !!periodo,
     refetchInterval: 60_000,
   });
-  const visibles = useMemo(() => citas.filter((c) => verCanceladas || c.estado !== "cancelada"), [citas, verCanceladas]);
+  const visibles = useMemo(() => citas.filter((c) => c.estado !== "cancelada"), [citas]);
 
   // Horas visibles: de 07:00 (o la primera cita) a 12:00 (o el fin de la última), para que quepa sin scroll.
   const horas = useMemo(() => {
@@ -158,14 +157,13 @@ function Calendario() {
       <PageHeader
         eyebrow="Agenda"
         title="Calendario"
-        description="Citas agendadas desde el sitio y el chat. Arrastra una cita para reagendarla. Las confirmadas se envían a Devellab el día de la cita."
         actions={
           <>
             <div className="inline-flex rounded-lg border p-0.5">
               {(
                 [
-                  ["calendario", "Calendario"],
                   ["sucursal", "Por sucursal"],
+                  ["calendario", "Calendario"],
                 ] as const
               ).map(([v, label]) => (
                 <Button key={v} size="sm" variant={vista === v ? "default" : "ghost"} onClick={() => setVista(v)}>
@@ -173,10 +171,6 @@ function Calendario() {
                 </Button>
               ))}
             </div>
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input type="checkbox" checked={verCanceladas} onChange={(e) => setVerCanceladas(e.target.checked)} />
-              Ver canceladas
-            </label>
             <Button variant="outline" onClick={() => setVerEnvio(true)}>
               Envío a Devellab
             </Button>
@@ -197,17 +191,8 @@ function Calendario() {
           </button>
         ))}
       </div>
-      <div className="mb-3 flex flex-wrap gap-4 text-sm text-muted-foreground">
-        {Object.entries(ESTADOS_CITA).map(([k, v]) => (
-          <span key={k} className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: v.color }} />
-            {v.label}
-          </span>
-        ))}
-        <span>✓ en Devellab · ⚠ no se pudo enviar</span>
-      </div>
       {vista === "calendario" ? (
-        <div className="h-[calc(100dvh-20rem)] min-h-[28rem] lg:h-[calc(100dvh-17.5rem)]">
+        <div className="h-[calc(100dvh-15rem)] min-h-[28rem] lg:h-[calc(100dvh-12.5rem)]">
           <div className="h-full rounded-xl border bg-card p-3 shadow-sm">
             <FullCalendar
               plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
@@ -307,11 +292,11 @@ function PorSucursal({
                       <button
                         type="button"
                         onClick={() => onAbrir(c.folio)}
-                        className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted ${c.estado === "cancelada" ? "opacity-50" : ""}`}
+                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted"
                       >
                         <span className="w-11 shrink-0 font-mono tabular-nums">{c.hora.slice(0, 5)}</span>
                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ESTADOS_CITA[c.estado].color }} title={ESTADOS_CITA[c.estado].label} />
-                        <span className={`min-w-0 flex-1 truncate ${c.estado === "cancelada" ? "line-through" : ""}`}>
+                        <span className="min-w-0 flex-1 truncate">
                           {c.nombre}
                           {marcaDevellab(c)}
                         </span>
