@@ -30,6 +30,8 @@ const TODOS = "todos";
 function Servicios() {
   const qc = useQueryClient();
   const { usuario } = useAuth();
+  // Usuario de sucursal: solo consulta (el API rechaza las ediciones).
+  const admin = usuario?.rol === "admin";
   const [q, setQ] = useState("");
   const [categoria, setCategoria] = useState(TODOS);
   const [tipo, setTipo] = useState(TODOS);
@@ -78,14 +80,20 @@ function Servicios() {
       <PageHeader
         eyebrow="Catálogo"
         title="Servicios"
-        description={`${servicios.length} estudios y perfiles en orden alfabético · ${nMarcados} marcados. La casilla es una marca interna de cuáles usaremos para el sitio y el agente: por ahora no cambia nada en el sitio ni en el chat. Las ediciones de la ficha sí se ven en el sitio y el chat en menos de 2 minutos.`}
+        description={
+          admin
+            ? `${servicios.length} estudios y perfiles en orden alfabético · ${nMarcados} marcados. La casilla es una marca interna de cuáles usaremos para el sitio y el agente: por ahora no cambia nada en el sitio ni en el chat. Las ediciones de la ficha sí se ven en el sitio y el chat en menos de 2 minutos.`
+            : `${servicios.length} estudios y perfiles en orden alfabético. Solo consulta.`
+        }
         actions={
-          <div className="flex items-start gap-2">
-            {usuario?.rol === "admin" && <ActualizarDevellab />}
-            <Button onClick={() => setEditando("nuevo")}>
-              <Plus className="h-4 w-4" /> Nuevo servicio
-            </Button>
-          </div>
+          admin && (
+            <div className="flex items-start gap-2">
+              <ActualizarDevellab />
+              <Button onClick={() => setEditando("nuevo")}>
+                <Plus className="h-4 w-4" /> Nuevo servicio
+              </Button>
+            </div>
+          )
         }
       />
       <div className="space-y-4">
@@ -163,6 +171,7 @@ function Servicios() {
                   <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       checked={!!s.seleccionado}
+                      disabled={!admin}
                       onCheckedChange={(v) => alternarSeleccion(s, v === true)}
                       aria-label={`Marcar ${s.nombre}`}
                     />
@@ -188,7 +197,7 @@ function Servicios() {
       </div>
       <Sheet open={!!editando} onOpenChange={(o) => !o && setEditando(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
-          {editando && <EditorServicio key={editando} id={editando === "nuevo" ? null : editando} categorias={categorias} onListo={() => setEditando(null)} />}
+          {editando && <EditorServicio key={editando} id={editando === "nuevo" ? null : editando} categorias={categorias} onListo={() => setEditando(null)} soloLectura={!admin} />}
         </SheetContent>
       </Sheet>
     </>

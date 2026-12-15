@@ -96,6 +96,8 @@ export type Cita = {
   canal: string;
   cotizacion_folio: string | null;
   conversacion_id: string | null;
+  /** El panel puede abrir la conversación (usuario de sucursal: solo hasta 1 h después de la cita). */
+  conversacion_visible?: boolean;
   created_at: string;
   paciente_nombre: string | null;
   paciente_apellidos: string | null;
@@ -459,12 +461,17 @@ export const ESTADOS_PAGO: Record<EstadoPago, { label: string; clase: string }> 
 export const money = (n: number | null | undefined) =>
   n == null ? "Por confirmar" : new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 2 }).format(n);
 
-// ─── Usuarios del panel (todos con el mismo rol) ─────────────────────────────
+// ─── Usuarios del panel: admin (todo) o sucursal (sus sucursales; migración 033 del API) ───
+
+export type RolPanel = "admin" | "sucursal";
 
 export type UsuarioPanel = {
   id: number;
   nombre: string;
   email: string;
+  rol: RolPanel;
+  /** Ids de sucursal (solo rol sucursal). */
+  sucursales: string[];
   activo: number;
   estado: "pendiente" | "activo" | "inactivo";
   ultimo_acceso: string | null;
@@ -477,8 +484,10 @@ export type ResultadoInvitacion = { ok: true; correoEnviado: boolean; enlace?: s
 
 export const usuariosApi = {
   lista: () => api.get<{ usuarios: UsuarioPanel[]; correo: boolean }>("/usuarios").then((r) => r.data),
-  invitar: (email: string) => api.post<ResultadoInvitacion>("/usuarios", { email }).then((r) => r.data),
+  invitar: (d: { email: string; rol: RolPanel; sucursales: string[] }) => api.post<ResultadoInvitacion>("/usuarios", d).then((r) => r.data),
   reenviar: (id: number) => api.post<ResultadoInvitacion>(`/usuarios/${id}/reenviar`).then((r) => r.data),
   cambiarActivo: (id: number, activo: boolean) => api.patch(`/usuarios/${id}`, { activo }),
-  borrarInvitacion: (id: number) => api.delete(`/usuarios/${id}`),
+  cambiarAcceso: (id: number, d: { rol: RolPanel; sucursales: string[] }) => api.patch(`/usuarios/${id}`, d),
+  /** Invitación sin activar o usuario desactivado. */
+  borrar: (id: number) => api.delete(`/usuarios/${id}`),
 };

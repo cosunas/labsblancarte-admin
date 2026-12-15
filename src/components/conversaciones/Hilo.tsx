@@ -34,15 +34,20 @@ import { AdjuntoChat, textoSinLeyendas } from "./Adjunto";
 
 const MAX = 2000;
 
-/** Hilo de una conversación con control del bot y caja para responder como asesor. */
+/**
+ * Hilo de una conversación con control del bot y caja para responder como asesor.
+ * soloLectura (usuario de sucursal): sin tiempo real, sin marcar leída, sin controles ni caja de respuesta.
+ */
 export function Hilo({
   id,
   onCerrar,
   onBorrar,
+  soloLectura = false,
 }: {
   id: string;
   onCerrar: () => void;
   onBorrar?: () => Promise<void>;
+  soloLectura?: boolean;
 }) {
   const qc = useQueryClient();
   const clave = ["conversacion", id];
@@ -76,6 +81,7 @@ export function Hilo({
     }, demora);
   };
   useEffect(() => {
+    if (soloLectura) return;
     ponerAbierta(id);
     marcarLeida();
     const alVolver = () => {
@@ -103,12 +109,14 @@ export function Hilo({
       } else if (e.evento === "control") ponerControl(e.datos as Control);
     },
     () => void qc.invalidateQueries({ queryKey: clave }),
+    !soloLectura,
   );
-  // Sin socket, se consulta cada 15 s.
-  const { data, isLoading } = useQuery({
+  // Sin socket, se consulta cada 15 s (solo lectura: es historial, no se refresca).
+  const { data, isLoading, error } = useQuery({
     queryKey: clave,
     queryFn: () => conversacionesApi.detalle(id),
-    refetchInterval: enVivo ? false : 15_000,
+    refetchInterval: soloLectura || enVivo ? false : 15_000,
+    retry: soloLectura ? false : 3,
   });
 
   const bot = useMutation({
@@ -136,6 +144,21 @@ export function Hilo({
     fin.current?.scrollIntoView({ block: "end" });
   }, [data?.mensajes.length, id]);
   const ahora = useAhora();
+
+  if (error && !data) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-muted-foreground">
+        <p>
+          {soloLectura
+            ? "La conversación ya no está disponible: se puede ver solo hasta 1 hora después de la cita."
+            : errorDe(error, "No se pudo cargar la conversación")}
+        </p>
+        <Button variant="outline" size="sm" onClick={onCerrar}>
+          Volver
+        </Button>
+      </div>
+    );
+  }
 
   if (isLoading || !data) {
     return (
@@ -176,7 +199,7 @@ export function Hilo({
             title="Volver a la lista (Esc)"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span className="hidden sm:inline">Conversaciones</span>
+            <span className="hidden sm:inline">{soloLectura ? "Volver" : "Conversaciones"}</span>
           </button>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -185,13 +208,17 @@ export function Hilo({
               </h2>
               <Pill>{c.canal === "whatsapp" ? "WhatsApp" : "Livechat"}</Pill>
               <EtiquetasPills c={c} />
-              <span
-                className={cn(
-                  "h-2 w-2 shrink-0 rounded-full",
-                  enVivo ? "bg-success" : "bg-muted-foreground",
-                )}
-                title={enVivo ? "En vivo" : "Reconectando…"}
-              />
+              {soloLectura ? (
+                <Pill>Solo lectura</Pill>
+              ) : (
+                <span
+                  className={cn(
+                    "h-2 w-2 shrink-0 rounded-full",
+                    enVivo ? "bg-success" : "bg-muted-foreground",
+                  )}
+                  title={enVivo ? "En vivo" : "Reconectando…"}
+                />
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
               {wa ? `WhatsApp: ${wa} · ` : ""}
@@ -213,7 +240,7 @@ export function Hilo({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        {!soloLectura && <div className="flex items-center gap-2">
           <Controles
             control={control}
             cargando={bot.isPending}
@@ -237,10 +264,10 @@ export function Hilo({
               onConfirmar={onBorrar}
             />
           )}
-        </div>
+        </div>}
       </div>
 
-      {control.soporte && (
+      {!soloLectura && control.soporte && (
         <BarraSoporte
           desde={control.soporte_desde}
           pendientes={pendientesDesde(mensajes, control.soporte_desde)}
@@ -249,7 +276,7 @@ export function Hilo({
         />
       )}
 
-      {c.canal === "whatsapp" && (
+      {!soloLectura && c.canal === "whatsapp" && (
         <BarraVentana ventana={ventana} ahora={ahora} />
       )}
 
@@ -267,7 +294,7 @@ export function Hilo({
         </div>
       </div>
 
-      <Composer
+      {!soloLectura && <Composer
         id={id}
         pausado={control.bot_pausado}
         ventanaCerrada={ventanaCerrada}
@@ -276,7 +303,7 @@ export function Hilo({
           ponerControl(ctl);
           qc.invalidateQueries({ queryKey: ["conversaciones"] });
         }}
-      />
+      />}
     </div>
   );
 }

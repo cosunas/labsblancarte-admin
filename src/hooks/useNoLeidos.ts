@@ -5,10 +5,11 @@ import { usePanelEventos } from "@/hooks/usePanelEventos";
 import { sonar, sonidoActivo, suscribirSonido, viendo } from "@/lib/aviso";
 
 /** Totales de no leídos (misma consulta para la insignia y el aviso global). */
-export const useNoLeidas = () =>
+export const useNoLeidas = (activo = true) =>
   useQuery({
     queryKey: ["no-leidas"],
     queryFn: conversacionesApi.noLeidas,
+    enabled: activo,
     refetchInterval: 60_000,
     placeholderData: (prev) => prev,
   });
@@ -45,9 +46,9 @@ const TITULO_NUEVO = "💬 Nuevo mensaje";
  * vista); mantiene "(N) …" en el título, un punto rojo en el favicon y, si la
  * pestaña está en segundo plano, hace parpadear el título hasta que vuelvan.
  */
-export function useAvisosNoLeidos() {
+export function useAvisosNoLeidos(activo = true) {
   const qc = useQueryClient();
-  const { data } = useNoLeidas();
+  const { data } = useNoLeidas(activo);
   const total = data?.conversaciones ?? 0;
   const [parpadeo, setParpadeo] = useState(false);
 
@@ -65,6 +66,7 @@ export function useAvisosNoLeidos() {
       }
     },
     () => void qc.invalidateQueries({ queryKey: ["no-leidas"] }),
+    activo,
   );
   useEffect(() => () => clearTimeout(espera.current), []);
 

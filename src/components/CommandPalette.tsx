@@ -4,11 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { FlaskConical, UserRound } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { catalogoApi, pacientesApi } from "@/lib/blancarte";
-import { NAVIGATION } from "@/components/AppLayout";
+import { useNavegacion } from "@/components/AppLayout";
 
 /** Ctrl/⌘+K: ir a una página, un paciente o un servicio (como en asset-admin). */
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const navigate = useNavigate();
+  const navegacion = useNavegacion();
   const { data: pacientes = [] } = useQuery({ queryKey: ["pacientes", ""], queryFn: () => pacientesApi.lista(), enabled: open });
   const { data: servicios = [] } = useQuery({ queryKey: ["servicios", {}], queryFn: () => catalogoApi.servicios(), enabled: open });
 
@@ -34,7 +35,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       <CommandList>
         <CommandEmpty>Sin resultados.</CommandEmpty>
         <CommandGroup heading="Páginas">
-          {NAVIGATION.map((item) => (
+          {navegacion.map((item) => (
             <CommandItem key={item.to} value={`Ir a ${item.label}`} onSelect={() => ir(() => navigate({ to: item.to }))}>
               <item.icon className="mr-2 h-4 w-4" />
               Ir a {item.label}

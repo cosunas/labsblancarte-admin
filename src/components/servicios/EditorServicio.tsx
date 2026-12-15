@@ -96,7 +96,7 @@ function aCambios(f: Form, nuevo: boolean): ServicioCambios {
   };
 }
 
-export function EditorServicio({ id, categorias, onListo }: { id: string | null; categorias: Categoria[]; onListo: () => void }) {
+export function EditorServicio({ id, categorias, onListo, soloLectura = false }: { id: string | null; categorias: Categoria[]; onListo: () => void; soloLectura?: boolean }) {
   const { data, isLoading } = useQuery({ queryKey: ["servicio", id], queryFn: () => catalogoApi.servicio(id!), enabled: !!id });
   if (id && (isLoading || !data)) {
     return (
@@ -105,10 +105,10 @@ export function EditorServicio({ id, categorias, onListo }: { id: string | null;
       </div>
     );
   }
-  return <Formulario servicio={data ?? null} categorias={categorias} onListo={onListo} />;
+  return <Formulario servicio={data ?? null} categorias={categorias} onListo={onListo} soloLectura={soloLectura} />;
 }
 
-function Formulario({ servicio, categorias, onListo }: { servicio: Servicio | null; categorias: Categoria[]; onListo: () => void }) {
+function Formulario({ servicio, categorias, onListo, soloLectura }: { servicio: Servicio | null; categorias: Categoria[]; onListo: () => void; soloLectura: boolean }) {
   const qc = useQueryClient();
   const nuevo = !servicio;
   const [f, setF] = useState<Form>(servicio ? deServicio(servicio) : vacio(categorias[0]?.id ?? ""));
@@ -139,7 +139,7 @@ function Formulario({ servicio, categorias, onListo }: { servicio: Servicio | nu
         )}
       </SheetHeader>
 
-      <div className="space-y-5 px-4 pb-24">
+      <fieldset disabled={soloLectura} className="min-w-0 space-y-5 px-4 pb-24">
         <section className="grid grid-cols-2 gap-3">
           {nuevo && (
             <Campo label="Id (slug)" className="col-span-2" ayuda="Minúsculas y guiones, p. ej. perfil-tiroideo. No se puede cambiar después.">
@@ -240,13 +240,15 @@ function Formulario({ servicio, categorias, onListo }: { servicio: Servicio | nu
           <label className="flex items-center gap-2"><Switch checked={f.popular} onCheckedChange={(v) => set("popular", v)} /> Popular</label>
           <label className="flex items-center gap-2"><Switch checked={f.revisado} onCheckedChange={(v) => set("revisado", v)} /> Ficha revisada por el laboratorio</label>
         </section>
-      </div>
+      </fieldset>
 
       <div className="sticky bottom-0 flex justify-end gap-2 border-t bg-card px-4 py-3">
-        <Button variant="outline" onClick={onListo}>Cancelar</Button>
-        <Button disabled={!valido || guardar.isPending} onClick={() => guardar.mutate()}>
-          {guardar.isPending && <Loader2 className="h-4 w-4 animate-spin" />} {nuevo ? "Crear servicio" : "Guardar"}
-        </Button>
+        <Button variant="outline" onClick={onListo}>{soloLectura ? "Cerrar" : "Cancelar"}</Button>
+        {!soloLectura && (
+          <Button disabled={!valido || guardar.isPending} onClick={() => guardar.mutate()}>
+            {guardar.isPending && <Loader2 className="h-4 w-4 animate-spin" />} {nuevo ? "Crear servicio" : "Guardar"}
+          </Button>
+        )}
       </div>
     </>
   );

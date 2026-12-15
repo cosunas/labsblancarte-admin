@@ -8,7 +8,8 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 
 export const baseURL = (import.meta.env.VITE_API_URL || "http://localhost:4010").replace(/\/+$/, "");
 
-export type UsuarioSesion = { id: number | null; nombre: string; email?: string; rol: "admin" | "asesor" };
+/** rol "sucursal": solo sus sucursales (migración 033 del API); admin: todo, `sucursales` vacío. */
+export type UsuarioSesion = { id: number | null; nombre: string; email?: string; rol: "admin" | "sucursal"; sucursales?: string[] };
 
 let accessToken: string | null = null;
 export const getToken = () => accessToken;

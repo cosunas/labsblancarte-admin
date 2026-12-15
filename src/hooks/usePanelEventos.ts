@@ -7,12 +7,14 @@ import { escucharActividad, escucharConversacion, type EventoPanel } from "@/lib
  * llama cuando el socket vuelve tras una caída, para traer lo que llegó entre
  * tanto. Devuelve si está conectado.
  */
-export function usePanelEventos(conversacionId: string | null, onEvento: (e: EventoPanel) => void, onReconexion?: () => void): boolean {
+export function usePanelEventos(conversacionId: string | null, onEvento: (e: EventoPanel) => void, onReconexion?: () => void, activo = true): boolean {
   const [conectado, setConectado] = useState(false);
   const handlers = useRef({ onEvento, onReconexion });
   handlers.current = { onEvento, onReconexion };
 
   useEffect(() => {
+    // Usuarios de sucursal: sin tiempo real (el API cierra su socket).
+    if (!activo) return;
     let previo = false;
     const onConexion = (ok: boolean) => {
       setConectado(ok);
@@ -21,7 +23,7 @@ export function usePanelEventos(conversacionId: string | null, onEvento: (e: Eve
     };
     const fn = (e: EventoPanel) => handlers.current.onEvento(e);
     return conversacionId ? escucharConversacion(conversacionId, fn, onConexion) : escucharActividad(fn, onConexion);
-  }, [conversacionId]);
+  }, [conversacionId, activo]);
 
-  return conectado;
+  return activo && conectado;
 }

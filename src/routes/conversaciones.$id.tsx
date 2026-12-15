@@ -23,8 +23,8 @@ function Conversacion() {
   // Volver con el historial conserva los filtros y el scroll de la lista.
   const volver = useCallback(() => {
     if (puedeVolver) router.history.back();
-    else navigate({ to: "/conversaciones" });
-  }, [puedeVolver, router, navigate]);
+    else navigate({ to: esAdmin ? "/conversaciones" : "/calendario" });
+  }, [puedeVolver, router, navigate, esAdmin]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -47,7 +47,7 @@ function Conversacion() {
 
   return (
     <div className="h-[calc(100dvh-7.75rem)] min-h-[28rem] overflow-hidden rounded-xl border bg-card shadow-sm lg:h-[calc(100dvh-5.25rem)]">
-      <Hilo key={id} id={id} onCerrar={volver} onBorrar={esAdmin ? borrar : undefined} />
+      <Hilo key={id} id={id} onCerrar={volver} onBorrar={esAdmin ? borrar : undefined} soloLectura={!esAdmin} />
     </div>
   );
 }

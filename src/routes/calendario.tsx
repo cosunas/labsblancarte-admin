@@ -26,6 +26,8 @@ import {
 import { errorDe } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { PageHeader } from "@/components/ui-kit";
+import { useAuth } from "@/auth/AuthContext";
+import { esAdmin } from "@/lib/roles";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -68,6 +70,8 @@ const guardado = <T extends string>(clave: string, def: T): T => {
 
 function Calendario() {
   const qc = useQueryClient();
+  const { usuario } = useAuth();
+  const admin = esAdmin(usuario);
   const [rango, setRango] = useState<{ desde: string; hasta: string } | null>(null);
   const [vista, setVista] = useState<Vista>(() => guardado<Vista>("calendario.vista2", "sucursal"));
   const [sucursal, setSucursal] = useState<string>(() => guardado<string>("calendario.sucursal", TODAS));
@@ -171,9 +175,11 @@ function Calendario() {
                 </Button>
               ))}
             </div>
-            <Button variant="outline" onClick={() => setVerEnvio(true)}>
-              Envío a Devellab
-            </Button>
+            {admin && (
+              <Button variant="outline" onClick={() => setVerEnvio(true)}>
+                Envío a Devellab
+              </Button>
+            )}
           </>
         }
       />
@@ -643,7 +649,7 @@ function DetalleCita({ cita }: { cita: Cita }) {
           <Link to="/pacientes" search={{ id: cita.lead_id }} className="text-primary hover:underline">
             Ver paciente
           </Link>
-          {cita.conversacion_id && (
+          {cita.conversacion_id && cita.conversacion_visible && (
             <Link to="/conversaciones/$id" params={{ id: cita.conversacion_id }} className="text-primary hover:underline">
               Ver conversación
             </Link>

@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
+import { inicioDe, rutaPermitida } from "@/lib/roles";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: () => (
@@ -29,7 +30,7 @@ function Splash() {
 const PUBLICAS = new Set(["/login", "/activar"]);
 
 function AuthGate() {
-  const { estado } = useAuth();
+  const { estado, usuario } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const enLogin = pathname === "/login";
@@ -38,8 +39,10 @@ function AuthGate() {
   useEffect(() => {
     if (estado === "fuera" && !publica) navigate({ to: "/login" });
     // Al entrar desde el formulario navega el propio login; aquí solo "/" y un login con sesión ya abierta.
-    if (estado === "dentro" && (enLogin || pathname === "/")) navigate({ to: "/conversaciones", replace: true });
-  }, [estado, enLogin, publica, pathname, navigate]);
+    if (estado === "dentro" && (enLogin || pathname === "/")) navigate({ to: inicioDe(usuario), replace: true });
+    // Usuario de sucursal en una página de admin (p. ej. /conversaciones o /usuarios): a su inicio.
+    else if (estado === "dentro" && !publica && !rutaPermitida(usuario, pathname)) navigate({ to: inicioDe(usuario), replace: true });
+  }, [estado, usuario, enLogin, publica, pathname, navigate]);
 
   if (estado === "cargando") return <Splash />;
   if (estado === "fuera") return publica ? <Outlet /> : <Splash />;

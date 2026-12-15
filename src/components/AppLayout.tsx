@@ -7,25 +7,36 @@ import { useAvisosNoLeidos, useNoLeidas, useSonido } from "@/hooks/useNoLeidos";
 import { ponerSonido } from "@/lib/aviso";
 import { Button } from "@/components/ui/button";
 import { CommandPalette } from "@/components/CommandPalette";
+import { esAdmin, inicioDe } from "@/lib/roles";
 
+// soloAdmin: los usuarios de sucursal no ven la pestaña (el API tampoco les responde).
 export const NAVIGATION = [
-  { to: "/conversaciones", label: "Conversaciones", icon: MessagesSquare },
-  { to: "/calendario", label: "Calendario", icon: CalendarDays },
-  { to: "/pacientes", label: "Pacientes", icon: Users },
-  { to: "/servicios", label: "Servicios", icon: FlaskConical },
-  { to: "/pagos", label: "Pagos", icon: CreditCard },
-  { to: "/usuarios", label: "Usuarios", icon: UserCog },
+  { to: "/conversaciones", label: "Conversaciones", icon: MessagesSquare, soloAdmin: true },
+  { to: "/calendario", label: "Calendario", icon: CalendarDays, soloAdmin: false },
+  { to: "/pacientes", label: "Pacientes", icon: Users, soloAdmin: false },
+  { to: "/servicios", label: "Servicios", icon: FlaskConical, soloAdmin: false },
+  { to: "/pagos", label: "Pagos", icon: CreditCard, soloAdmin: false },
+  { to: "/usuarios", label: "Usuarios", icon: UserCog, soloAdmin: true },
 ] as const;
+
+/** Pestañas que ve este usuario. */
+export function useNavegacion() {
+  const { usuario } = useAuth();
+  const admin = esAdmin(usuario);
+  return NAVIGATION.filter((n) => admin || !n.soloAdmin);
+}
 
 const claseTab =
   "flex items-center gap-2 border-b-2 border-transparent px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground";
 const claseTabActiva = "border-brand-accent text-foreground";
 
 function Tabs() {
-  const noLeidas = useNoLeidas().data?.conversaciones ?? 0;
+  const { usuario } = useAuth();
+  const noLeidas = useNoLeidas(esAdmin(usuario)).data?.conversaciones ?? 0;
+  const navegacion = useNavegacion();
   return (
     <>
-      {NAVIGATION.map(({ to, label, icon: Icon }) => (
+      {navegacion.map(({ to, label, icon: Icon }) => (
         <Link key={to} to={to} className={claseTab} activeProps={{ className: claseTabActiva }}>
           <Icon className="h-4 w-4" />
           {label}
@@ -57,14 +68,15 @@ function BotonSonido() {
 export function AppLayout({ children }: { children: ReactNode }) {
   const { usuario, salir } = useAuth();
   const [paleta, setPaleta] = useState(false);
-  useAvisosNoLeidos();
+  const admin = esAdmin(usuario);
+  useAvisosNoLeidos(admin);
   // Con una conversación abierta el hilo usa todo el ancho y casi todo el alto.
   const enHilo = useLocation({ select: (l) => l.pathname.startsWith("/conversaciones/") });
   return (
     <div className="flex h-dvh flex-col bg-background">
       <header className="flex-none border-b border-border bg-card">
         <div className="flex h-16 items-center gap-6 px-4 sm:px-6">
-          <Link to="/conversaciones" className="flex flex-none items-center gap-2.5" aria-label="Panel Blancarte · Inicio">
+          <Link to={inicioDe(usuario)} className="flex flex-none items-center gap-2.5" aria-label="Panel Blancarte · Inicio">
             <img src="/logo.png" alt="Laboratorio Blancarte" className="h-9 w-auto" />
             <span className="hidden border-l border-border pl-2.5 text-lg font-bold uppercase leading-none tracking-wide text-brand-ink xl:inline">Panel</span>
           </Link>
@@ -81,8 +93,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <span className="hidden sm:inline">Buscar o ir a…</span>
               <kbd className="hidden rounded border border-border px-1.5 font-mono text-[10px] sm:inline">Ctrl K</kbd>
             </button>
-            <BotonSonido />
-            <span className="hidden max-w-[180px] truncate text-sm text-muted-foreground lg:inline" title={usuario?.rol}>
+            {admin && <BotonSonido />}
+            <span className="hidden max-w-[180px] truncate text-sm text-muted-foreground lg:inline" title={admin ? "Administrador" : "Sucursal"}>
               {usuario?.nombre}
             </span>
             <Button variant="ghost" size="sm" onClick={() => void salir()} aria-label="Cerrar sesión" title="Cerrar sesión">
