@@ -132,19 +132,39 @@ function Usuarios() {
                       {u.ultimo_acceso ? <span title={formatDateTime(u.ultimo_acceso)}>{formatRelative(u.ultimo_acceso)}</span> : "—"}
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center justify-end gap-1">
-                        {!yo && (
-                          <Button variant="outline" size="sm" onClick={() => setEditando(u)}>
-                            <KeyRound className="h-4 w-4" />
-                            Acceso
-                          </Button>
-                        )}
-                        {u.estado === "pendiente" ? (
-                          <>
-                            <Button variant="outline" size="sm" disabled={reenviar.isPending} onClick={() => reenviar.mutate(u)}>
+                      {/* Tres columnas fijas (Acceso · Reenviar/Desactivar/Activar · Eliminar) para que los botones queden alineados entre filas. */}
+                      <div className="ml-auto grid w-max grid-cols-[6.75rem_8.75rem_2.25rem] items-center gap-1.5">
+                        <div>
+                          {!yo && (
+                            <Button variant="outline" size="sm" className="w-full" onClick={() => setEditando(u)}>
+                              <KeyRound className="h-4 w-4" />
+                              Acceso
+                            </Button>
+                          )}
+                        </div>
+                        <div>
+                          {u.estado === "pendiente" ? (
+                            <Button variant="outline" size="sm" className="w-full" disabled={reenviar.isPending} onClick={() => reenviar.mutate(u)}>
                               {reenviar.isPending && reenviar.variables?.id === u.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
                               Reenviar
                             </Button>
+                          ) : (
+                            !yo && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={cambiarActivo.isPending}
+                                onClick={() => cambiarActivo.mutate(u)}
+                                className={u.activo ? "w-full text-destructive hover:bg-danger-soft hover:text-destructive" : "w-full"}
+                              >
+                                {u.activo ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}
+                                {u.activo ? "Desactivar" : "Activar"}
+                              </Button>
+                            )
+                          )}
+                        </div>
+                        <div className="flex justify-center">
+                          {u.estado === "pendiente" ? (
                             <BorrarConConfirmacion
                               etiqueta="Eliminar invitación"
                               titulo="¿Eliminar esta invitación?"
@@ -155,42 +175,29 @@ function Usuarios() {
                                 recargar();
                               }}
                             />
-                          </>
-                        ) : (
-                          !yo && (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={cambiarActivo.isPending}
-                                onClick={() => cambiarActivo.mutate(u)}
-                                className={u.activo ? "text-destructive hover:bg-danger-soft hover:text-destructive" : undefined}
-                              >
-                                {u.activo ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}
-                                {u.activo ? "Desactivar" : "Activar"}
-                              </Button>
-                              {!u.activo && (
-                                <BorrarConConfirmacion
-                                  etiqueta="Eliminar usuario"
-                                  titulo="¿Eliminar este usuario?"
-                                  descripcion={
-                                    <>
-                                      <p>
-                                        <b>{u.nombre}</b> ({u.email}) se borra del panel. No se puede deshacer; para volver a darle acceso habría que invitarlo de nuevo.
-                                      </p>
-                                      <p>Sus mensajes en conversaciones conservan su nombre.</p>
-                                    </>
-                                  }
-                                  onConfirmar={async () => {
-                                    await usuariosApi.borrar(u.id);
-                                    toast.success("Usuario eliminado");
-                                    recargar();
-                                  }}
-                                />
-                              )}
-                            </>
-                          )
-                        )}
+                          ) : (
+                            !yo &&
+                            !u.activo && (
+                              <BorrarConConfirmacion
+                                etiqueta="Eliminar usuario"
+                                titulo="¿Eliminar este usuario?"
+                                descripcion={
+                                  <>
+                                    <p>
+                                      <b>{u.nombre}</b> ({u.email}) se borra del panel. No se puede deshacer; para volver a darle acceso habría que invitarlo de nuevo.
+                                    </p>
+                                    <p>Sus mensajes en conversaciones conservan su nombre.</p>
+                                  </>
+                                }
+                                onConfirmar={async () => {
+                                  await usuariosApi.borrar(u.id);
+                                  toast.success("Usuario eliminado");
+                                  recargar();
+                                }}
+                              />
+                            )
+                          )}
+                        </div>
                       </div>
                     </TableCell>
                   </TableRow>
