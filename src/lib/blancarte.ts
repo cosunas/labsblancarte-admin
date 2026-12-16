@@ -22,7 +22,7 @@ export type ServicioFila = {
   revisado: number;
   popular: number;
   activo: number;
-  seleccionado: number; // marca interna (casilla de la tabla); no la usa el sitio ni el agente
+  seleccionado: number; // casilla de la tabla: solo lo marcado se ofrece (agente, cotizador, sitio)
   componentes: number;
   updated_at: string;
 };
@@ -277,6 +277,9 @@ export type ResultadoCatalogoDevellab = {
     con_precio: number;
     perfiles: number;
     sin_nombre_en: number;
+    marcados: number | null; // null = sin marcas: se refresca y ofrece todo
+    refrescados: number;
+    congelados: number;
     nuevos: CambioCatalogo[];
     quitados: CambioCatalogo[];
     cambios_precio: CambioCatalogo[];

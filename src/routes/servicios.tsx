@@ -61,8 +61,8 @@ function Servicios() {
   const { data: servicios = [], isLoading } = useQuery({ queryKey: ["servicios", filtros], queryFn: () => catalogoApi.servicios(filtros) });
   const nMarcados = servicios.filter((s) => s.seleccionado).length;
 
-  // Casilla: marca interna de qué estudios usaremos para el sitio y el agente. Solo se guarda
-  // (servicios.seleccionado); por ahora no cambia nada en el sitio ni en el chat.
+  // Casilla (servicios.seleccionado): solo lo marcado se ofrece en el chat, WhatsApp, el
+  // cotizador y el sitio (2026-12-16). Un perfil marcado cubre todo lo que incluye.
   const alternarSeleccion = async (s: ServicioFila, valor: boolean) => {
     const poner = (v: boolean) =>
       qc.setQueryData<ServicioFila[]>(["servicios", filtros], (lista) => lista?.map((x) => (x.id === s.id ? { ...x, seleccionado: v ? 1 : 0 } : x)));
@@ -82,7 +82,7 @@ function Servicios() {
         title="Servicios"
         description={
           admin
-            ? `${servicios.length} estudios y perfiles en orden alfabético · ${nMarcados} marcados. La casilla es una marca interna de cuáles usaremos para el sitio y el agente: por ahora no cambia nada en el sitio ni en el chat. Las ediciones de la ficha sí se ven en el sitio y el chat en menos de 2 minutos.`
+            ? `${servicios.length} estudios y perfiles en orden alfabético · ${nMarcados} marcados. Solo lo marcado se ofrece en el chat, WhatsApp y el sitio (un perfil marcado se ofrece completo); "Actualizar estudios" solo refresca lo marcado. Las marcas y las ediciones de la ficha sí se ven en el sitio y el chat en menos de 2 minutos.`
             : `${servicios.length} estudios y perfiles en orden alfabético. Solo consulta.`
         }
         actions={

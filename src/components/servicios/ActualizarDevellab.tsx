@@ -143,10 +143,12 @@ function Resumen({ r }: { r: ResultadoCatalogoDevellab }) {
         <DialogDescription>
           {s.estudios} estudios publicados · {s.con_precio} con precio · {s.perfiles} perfiles
           {r.descarga.bajas > 0 && ` · ${r.descarga.bajas} dados de baja en Devellab`}
+          {s.marcados != null && ` · se refrescaron ${s.refrescados} (marcados y nuevos); ${s.congelados} sin marcar quedaron igual`}
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-4">
         {sinCambios && <p className="text-sm">Sin cambios en estudios ni precios respecto a lo publicado.</p>}
+        {s.marcados != null && s.nuevos.length > 0 && <p className="text-sm text-muted-foreground">Los nuevos entran sin marcar: márcalos en la tabla para ofrecerlos.</p>}
         <Lista titulo="Nuevos" items={s.nuevos} fmt={(c) => money(c.precio ?? null)} />
         <Lista titulo="Cambios de precio" items={s.cambios_precio} fmt={(c) => `${money(c.antes ?? null)} → ${money(c.despues ?? null)}`} />
         <Lista titulo="Quitados" items={s.quitados} fmt={(c) => money(c.precio ?? null)} />
